@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Deep Obsidian Luxury Background -->
+  <rect width="64" height="64" rx="14" fill="#141414"/>
+  
+  <!-- Subtle Architectural Outer Hairline -->
+  <rect x="3.5" y="3.5" width="57" height="57" rx="11" fill="none" stroke="#C5A880" stroke-width="1.2" stroke-opacity="0.8"/>
+  
+  <!-- Moorish Horseshoe Arch Motif -->
+  <path d="M 18 52 L 18 30 C 18 19 46 19 46 30 L 46 52" fill="none" stroke="#C5A880" stroke-width="1" stroke-opacity="0.35"/>
+  
+  <!-- Terracotta Star Diamond Accent at the Zenith -->
+  <polygon points="32,9 35.5,13 32,17 28.5,13" fill="#A65E44"/>
+  
+  <!-- Refined Editorial Serif Monogram "N" -->
+  <text x="32" y="44" font-family="'Cormorant Garamond', Georgia, 'Times New Roman', serif" font-size="34" font-weight="700" fill="#C5A880" text-anchor="middle" letter-spacing="0.5">N</text>
+  
+  <!-- Subtle Base Accent Line -->
+  <line x1="22" y1="52" x2="42" y2="52" stroke="#C5A880" stroke-width="1.2" stroke-opacity="0.6"/>
+</svg>

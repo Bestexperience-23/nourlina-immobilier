@@ -1,26 +1,68 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --font-serif: 'Cormorant Garamond', Georgia, Cambria, 'Times New Roman', serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  
+  --color-canvas: #FAF8F5;
+  --color-surface: #FFFFFF;
+  --color-obsidian: #141414;
+  --color-ink: #1A1918;
+  --color-stone: #6E6A63;
+  --color-terracotta: #A65E44;
+  --color-terracotta-hover: #8C4D36;
+  --color-brass: #C5A880;
+  --color-brass-hover: #B3956D;
+  --color-hairline: #E6E0D6;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-serif: var(--font-serif);
+  --font-sans: var(--font-sans);
+  --color-canvas: var(--color-canvas);
+  --color-surface: var(--color-surface);
+  --color-obsidian: var(--color-obsidian);
+  --color-ink: var(--color-ink);
+  --color-stone: var(--color-stone);
+  --color-terracotta: var(--color-terracotta);
+  --color-terracotta-hover: var(--color-terracotta-hover);
+  --color-brass: var(--color-brass);
+  --color-brass-hover: var(--color-brass-hover);
+  --color-hairline: var(--color-hairline);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: #FAF8F5;
+  color: #1A1918;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-serif {
+  font-family: var(--font-serif);
+}
+
+::selection {
+  background-color: #A65E44;
+  color: #FFFFFF;
+}
+
+/* Tabular figures for luxury financial consistency */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Editorial hairline border utilities */
+.border-hairline {
+  border-color: #E6E0D6;
+}
+
+/* Subtle architectural hover transitions */
+.transition-architectural {
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }

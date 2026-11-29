@@ -11,7 +11,23 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "**.supabase.co",
       },
+      {
+        protocol: "https",
+        hostname: "nourlina-immobilier.com",
+      },
+      {
+        protocol: "http",
+        hostname: "nourlina-immobilier.com",
+      },
     ],
+  },
+  turbopack: {
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+    },
   },
 };
 
