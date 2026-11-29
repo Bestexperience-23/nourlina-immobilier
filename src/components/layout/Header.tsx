@@ -3,16 +3,20 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { usePathname } from 'next/navigation';
 import { useLanguage } from '@/context/LanguageContext';
 import { useCurrency } from '@/context/CurrencyContext';
 import { Menu, X, Calendar } from 'lucide-react';
 
 export function Header() {
+  const pathname = usePathname();
   const { language, setLanguage, t } = useLanguage();
   const { currency, setCurrency } = useCurrency();
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [hasCustomLogo, setHasCustomLogo] = useState(false);
+
+  const showSolidHeader = isScrolled || pathname !== '/';
 
   const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '212700171306';
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
@@ -44,18 +48,18 @@ export function Header() {
   return (
     <header
       className={`fixed top-0 left-0 right-0 z-50 h-[80px] transition-all duration-300 ${
-        isScrolled
+        showSolidHeader
           ? 'bg-[#FAF8F5]/95 backdrop-blur-md border-b border-[#E6E0D6] text-[#1A1918] shadow-[0_2px_15px_-4px_rgba(26,25,24,0.04)]'
           : 'bg-gradient-to-b from-black/60 via-black/25 to-transparent text-white border-b border-white/10'
       }`}
     >
-      <div className="max-w-7xl mx-auto h-full px-6 md:px-10 flex items-center justify-between">
+      <div className="max-w-7xl mx-auto h-full px-6 lg:px-8 flex items-center justify-between gap-4">
         {/* Left Side: Brand Logo + Generously Spaced Navigation Links */}
-        <div className="flex items-center">
+        <div className="flex items-center min-w-0">
           {/* Brand Logo / Refined Editorial Wordmark Fallback */}
           <Link
             href="/"
-            className="flex items-center gap-3 group focus:outline-none focus-visible:ring-1 focus-visible:ring-[#A65E44] mr-12 lg:mr-16 xl:mr-24 shrink-0"
+            className="flex items-center gap-3 group focus:outline-none focus-visible:ring-1 focus-visible:ring-[#A65E44] mr-8 xl:mr-14 shrink-0"
             aria-label="Nourlina Immobilier Marrakech - Accueil"
           >
             {hasCustomLogo ? (
@@ -74,26 +78,26 @@ export function Header() {
               <div className="flex flex-col">
                 <span
                   className={`font-serif text-2xl tracking-[0.24em] font-medium uppercase leading-none transition-colors duration-300 ${
-                    isScrolled ? 'text-[#1A1918]' : 'text-white'
+                    showSolidHeader ? 'text-[#1A1918]' : 'text-white'
                   }`}
                 >
                   NOURLINA
                 </span>
-                <span className="text-[8.5px] tracking-[0.38em] uppercase font-sans font-semibold mt-1 text-[#C5A880]">
+                <span className="text-[8.5px] tracking-[0.38em] uppercase font-sans font-semibold mt-1 text-[#C5A880] whitespace-nowrap">
                   IMMOBILIER MARRAKECH
                 </span>
               </div>
             )}
           </Link>
 
-          {/* Editorial Navigation Links with ample spacing */}
-          <nav className="hidden lg:flex items-center gap-7 xl:gap-9">
+          {/* Editorial Navigation Links with ample spacing and zero wrap */}
+          <nav className="hidden lg:flex items-center gap-5 xl:gap-7 shrink-0">
             {navLinks.map((link) => (
               <Link
                 key={link.label}
                 href={link.href}
-                className={`text-[11.5px] uppercase tracking-[0.22em] font-medium transition-colors duration-200 relative py-2 ${
-                  isScrolled
+                className={`group whitespace-nowrap text-[11px] uppercase tracking-[0.16em] xl:tracking-[0.18em] font-medium transition-colors duration-200 relative py-2 ${
+                  showSolidHeader
                     ? 'text-[#6E6A63] hover:text-[#1A1918]'
                     : 'text-white/85 hover:text-white'
                 }`}
@@ -106,11 +110,11 @@ export function Header() {
         </div>
 
         {/* Right: Switchers & WhatsApp CTA */}
-        <div className="hidden md:flex items-center gap-5">
+        <div className="hidden md:flex items-center gap-3 xl:gap-4 shrink-0">
           {/* Currency Switcher */}
           <div
             className={`inline-flex items-center p-[2px] rounded-[2px] border text-[11px] font-medium tracking-[0.1em] ${
-              isScrolled
+              showSolidHeader
                 ? 'border-[#E6E0D6] bg-white text-[#6E6A63]'
                 : 'border-white/20 bg-black/20 text-white/80'
             }`}
@@ -120,10 +124,12 @@ export function Header() {
               onClick={() => setCurrency('MAD')}
               className={`px-2.5 py-1 rounded-[1px] transition-all ${
                 currency === 'MAD'
-                  ? isScrolled
+                  ? showSolidHeader
                     ? 'bg-[#1A1918] text-white shadow-xs'
                     : 'bg-white text-[#1A1918] shadow-xs'
-                  : 'hover:text-[#1A1918]'
+                  : showSolidHeader
+                    ? 'hover:text-[#1A1918]'
+                    : 'hover:text-white'
               }`}
             >
               MAD
@@ -133,10 +139,12 @@ export function Header() {
               onClick={() => setCurrency('EUR')}
               className={`px-2.5 py-1 rounded-[1px] transition-all ${
                 currency === 'EUR'
-                  ? isScrolled
+                  ? showSolidHeader
                     ? 'bg-[#1A1918] text-white shadow-xs'
                     : 'bg-white text-[#1A1918] shadow-xs'
-                  : 'hover:text-[#1A1918]'
+                  : showSolidHeader
+                    ? 'hover:text-[#1A1918]'
+                    : 'hover:text-white'
               }`}
             >
               EUR
@@ -146,7 +154,7 @@ export function Header() {
           {/* Language Switcher */}
           <div
             className={`inline-flex items-center p-[2px] rounded-[2px] border text-[11px] font-medium tracking-[0.1em] ${
-              isScrolled
+              showSolidHeader
                 ? 'border-[#E6E0D6] bg-white text-[#6E6A63]'
                 : 'border-white/20 bg-black/20 text-white/80'
             }`}
@@ -156,10 +164,12 @@ export function Header() {
               onClick={() => setLanguage('fr')}
               className={`px-2.5 py-1 rounded-[1px] transition-all ${
                 language === 'fr'
-                  ? isScrolled
+                  ? showSolidHeader
                     ? 'bg-[#1A1918] text-white shadow-xs'
                     : 'bg-white text-[#1A1918] shadow-xs'
-                  : 'hover:text-[#1A1918]'
+                  : showSolidHeader
+                    ? 'hover:text-[#1A1918]'
+                    : 'hover:text-white'
               }`}
             >
               FR
@@ -169,10 +179,12 @@ export function Header() {
               onClick={() => setLanguage('en')}
               className={`px-2.5 py-1 rounded-[1px] transition-all ${
                 language === 'en'
-                  ? isScrolled
+                  ? showSolidHeader
                     ? 'bg-[#1A1918] text-white shadow-xs'
                     : 'bg-white text-[#1A1918] shadow-xs'
-                  : 'hover:text-[#1A1918]'
+                  : showSolidHeader
+                    ? 'hover:text-[#1A1918]'
+                    : 'hover:text-white'
               }`}
             >
               EN
@@ -184,13 +196,13 @@ export function Header() {
             href={whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className={`group inline-flex items-center gap-2 px-4 py-2.5 rounded-[2px] border text-[11px] uppercase tracking-[0.18em] font-semibold transition-all duration-200 active:scale-[0.98] ${
-              isScrolled
+            className={`group shrink-0 whitespace-nowrap inline-flex items-center gap-2 px-3.5 xl:px-4 py-2.5 rounded-[2px] border text-[11px] uppercase tracking-[0.16em] font-semibold transition-all duration-200 active:scale-[0.98] ${
+              showSolidHeader
                 ? 'border-[#A65E44] text-[#A65E44] hover:bg-[#A65E44] hover:text-white'
                 : 'border-white/70 text-white hover:bg-white hover:text-[#1A1918]'
             }`}
           >
-            <Calendar className="w-3.5 h-3.5 transition-transform duration-200 group-hover:scale-110" />
+            <Calendar className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:scale-110" />
             <span>{t.nav.bookAppointment}</span>
           </a>
         </div>
@@ -201,7 +213,7 @@ export function Header() {
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className={`p-2 rounded-[2px] border transition-colors ${
-              isScrolled
+              showSolidHeader
                 ? 'border-[#E6E0D6] text-[#1A1918]'
                 : 'border-white/30 text-white'
             }`}
