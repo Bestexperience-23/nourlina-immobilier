@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { useLanguage } from '@/context/LanguageContext';
 import { useCurrency } from '@/context/CurrencyContext';
 import { REAL_PROPERTIES } from '@/data/properties';
+import { getBlurDataUrl } from '@/data/imageBlurData';
 import { MapPin, Bed, Bath, Maximize2, ShieldCheck, ArrowUpRight, MessageCircle } from 'lucide-react';
 
 export function PropertyShowcase() {
@@ -46,13 +47,14 @@ export function PropertyShowcase() {
         {allProperties.map((property, idx) => {
           const isLargeCard = idx === 0;
           const title = language === 'fr' ? property.title_fr : property.title_en;
+          const coverBlur = getBlurDataUrl(property.cover_image);
           const whatsappMsg = `Bonjour Meriem, je souhaite des informations détaillées sur le bien Réf ${property.ref_code} (${title}).`;
           const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(whatsappMsg)}`;
 
           return (
             <div
               key={property.id}
-              className={`bg-white border border-[#E6E0D6] rounded-[2px] overflow-hidden flex flex-col justify-between transition-all duration-300 hover:border-[#A65E44] hover:shadow-[0_10px_30px_-10px_rgba(26,25,24,0.08)] group ${
+              className={`bg-white border border-[#E6E0D6] rounded-[2px] overflow-hidden flex flex-col justify-between transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:border-[#A65E44] hover:shadow-[0_10px_30px_-10px_rgba(26,25,24,0.08)] group ${
                 isLargeCard ? 'md:col-span-2 lg:col-span-2' : ''
               }`}
             >
@@ -64,8 +66,13 @@ export function PropertyShowcase() {
                       src={property.cover_image}
                       alt={language === 'fr' ? property.seo_alt_fr : property.seo_alt_en}
                       fill
-                      sizes={isLargeCard ? '(max-width: 1024px) 100vw, 66vw' : '(max-width: 768px) 100vw, 33vw'}
-                      className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
+                      priority={idx < 2}
+                      quality={85}
+                      decoding="async"
+                      placeholder={coverBlur ? 'blur' : 'empty'}
+                      blurDataURL={coverBlur}
+                      sizes={isLargeCard ? '(max-width: 768px) 100vw, (max-width: 1280px) 66vw, 820px' : '(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 400px'}
+                      className="object-cover object-center will-change-transform transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]"
                     />
                   </Link>
 

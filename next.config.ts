@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   images: {
+    formats: ["image/avif", "image/webp"],
+    qualities: [75, 85, 88],
+    minimumCacheTTL: 2678400,
     remotePatterns: [
       {
         protocol: "https",

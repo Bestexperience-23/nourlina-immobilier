@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { REAL_PROPERTIES } from '@/data/properties';
+import { getBlurDataUrl } from '@/data/imageBlurData';
 import { useLanguage } from '@/context/LanguageContext';
 import { useCurrency } from '@/context/CurrencyContext';
 import { PropertyType } from '@/types/database';
@@ -170,15 +171,16 @@ export function BiensCatalog() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {filteredProperties.map((property) => {
+          {filteredProperties.map((property, idx) => {
             const title = language === 'fr' ? property.title_fr : property.title_en;
+            const coverBlur = getBlurDataUrl(property.cover_image);
             const whatsappMsg = `Bonjour Meriem, je souhaite des informations détaillées sur le bien Réf ${property.ref_code} (${title}).`;
             const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(whatsappMsg)}`;
 
             return (
               <div
                 key={property.id}
-                className="bg-white border border-[#E6E0D6] rounded-[2px] overflow-hidden flex flex-col justify-between transition-all duration-300 hover:border-[#A65E44] hover:shadow-[0_10px_30px_-10px_rgba(26,25,24,0.08)] group"
+                className="bg-white border border-[#E6E0D6] rounded-[2px] overflow-hidden flex flex-col justify-between transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:border-[#A65E44] hover:shadow-[0_10px_30px_-10px_rgba(26,25,24,0.08)] group"
               >
                 <div>
                   {/* Image Container with 4/3 aspect ratio */}
@@ -188,8 +190,13 @@ export function BiensCatalog() {
                         src={property.cover_image}
                         alt={language === 'fr' ? property.seo_alt_fr : property.seo_alt_en}
                         fill
-                        sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                        className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
+                        priority={idx < 3}
+                        quality={85}
+                        decoding="async"
+                        placeholder={coverBlur ? 'blur' : 'empty'}
+                        blurDataURL={coverBlur}
+                        sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 400px"
+                        className="object-cover object-center will-change-transform transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]"
                       />
                     </Link>
 

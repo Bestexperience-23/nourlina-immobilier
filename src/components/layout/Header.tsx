@@ -25,11 +25,8 @@ export function Header() {
 
   useEffect(() => {
     const handleScroll = () => {
-      if (window.scrollY > 40) {
-        setIsScrolled(true);
-      } else {
-        setIsScrolled(false);
-      }
+      const scrolled = window.scrollY > 40;
+      setIsScrolled((prev) => (prev !== scrolled ? scrolled : prev));
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
@@ -47,7 +44,7 @@ export function Header() {
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-50 h-[80px] transition-all duration-300 ${
+      className={`fixed top-0 left-0 right-0 z-50 h-[80px] transition-[background-color,border-color,color,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
         showSolidHeader
           ? 'bg-[#FAF8F5]/95 backdrop-blur-md border-b border-[#E6E0D6] text-[#1A1918] shadow-[0_2px_15px_-4px_rgba(26,25,24,0.04)]'
           : 'bg-gradient-to-b from-black/60 via-black/25 to-transparent text-white border-b border-white/10'

@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Property } from '@/types/database';
+import { getBlurDataUrl } from '@/data/imageBlurData';
 import { useLanguage } from '@/context/LanguageContext';
 import { useCurrency } from '@/context/CurrencyContext';
 import {
@@ -16,6 +17,7 @@ import {
   MessageCircle,
   Phone,
   ChevronLeft,
+  ChevronRight,
   CheckCircle2,
   Share2,
   TrendingUp,
@@ -25,7 +27,34 @@ export function PropertyDetailClient({ property }: { property: Property }) {
   const { language } = useLanguage();
   const { formatPrice } = useCurrency();
   const [activePhoto, setActivePhoto] = useState<number>(0);
+  const [galleryReady, setGalleryReady] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
+
+  const photos = property.gallery_images.length > 0 ? property.gallery_images : [property.cover_image];
+  const totalPhotos = photos.length;
+
+  const nextPhoto = useCallback(() => {
+    setActivePhoto((prev) => (prev + 1) % totalPhotos);
+  }, [totalPhotos]);
+
+  const prevPhoto = useCallback(() => {
+    setActivePhoto((prev) => (prev - 1 + totalPhotos) % totalPhotos);
+  }, [totalPhotos]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setGalleryReady(true), 600);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (totalPhotos <= 1) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight') nextPhoto();
+      if (e.key === 'ArrowLeft') prevPhoto();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [nextPhoto, prevPhoto, totalPhotos]);
 
   const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '212700171306';
   const title = language === 'fr' ? property.title_fr : property.title_en;
@@ -97,42 +126,92 @@ export function PropertyDetailClient({ property }: { property: Property }) {
 
       {/* Mosaic Photo Gallery */}
       <div className="mb-12">
-        {/* Main Large Photo */}
-        <div className="relative w-full aspect-[16/9] max-h-[580px] bg-[#FAF8F5] rounded-[2px] overflow-hidden border border-[#E6E0D6] mb-4">
-          <Image
-            src={property.gallery_images[activePhoto] || property.cover_image}
-            alt={`${title} - Photo ${activePhoto + 1}`}
-            fill
-            priority
-            sizes="100vw"
-            className="object-cover object-center transition-all duration-300"
-          />
-          <div className="absolute bottom-4 right-4 px-3 py-1 bg-black/70 backdrop-blur-md text-white text-xs tracking-wider rounded-[1px]">
-            {activePhoto + 1} / {property.gallery_images.length}
+        {/* Main Large Photo with Pre-loaded Crossfade Slides */}
+        <div className="relative w-full aspect-[16/9] max-h-[580px] bg-[#FAF8F5] rounded-[2px] overflow-hidden border border-[#E6E0D6] mb-4 group">
+          {photos.map((img, index) => {
+            const shouldMount = index === 0 || index === activePhoto || galleryReady;
+            if (!shouldMount) return null;
+            const blur = getBlurDataUrl(img);
+            const isActive = index === activePhoto;
+
+            return (
+              <Image
+                key={img}
+                src={img}
+                alt={`${title} - Photo ${index + 1}`}
+                fill
+                priority={index === 0}
+                fetchPriority={index === 0 ? 'high' : 'auto'}
+                loading="eager"
+                quality={88}
+                decoding="async"
+                placeholder={blur ? 'blur' : 'empty'}
+                blurDataURL={blur}
+                sizes="(max-width: 1024px) 100vw, 1200px"
+                onLoad={index === 0 ? () => setGalleryReady(true) : undefined}
+                className={`object-cover object-center transition-opacity duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                  isActive ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
+                }`}
+              />
+            );
+          })}
+
+          {totalPhotos > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={prevPhoto}
+                aria-label={language === 'fr' ? 'Photo précédente' : 'Previous photo'}
+                className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-[2px] bg-[#141414]/65 hover:bg-[#141414]/90 text-white backdrop-blur-md border border-white/15 flex items-center justify-center opacity-85 hover:opacity-100 active:scale-95 transition-[opacity,background-color,transform] duration-200"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={nextPhoto}
+                aria-label={language === 'fr' ? 'Photo suivante' : 'Next photo'}
+                className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-[2px] bg-[#141414]/65 hover:bg-[#141414]/90 text-white backdrop-blur-md border border-white/15 flex items-center justify-center opacity-85 hover:opacity-100 active:scale-95 transition-[opacity,background-color,transform] duration-200"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </>
+          )}
+
+          <div className="absolute bottom-4 right-4 z-20 px-3 py-1 bg-black/70 backdrop-blur-md text-white text-xs tabular-nums tracking-wider rounded-[1px]">
+            {activePhoto + 1} / {totalPhotos}
           </div>
         </div>
 
         {/* Gallery Thumbnails Row */}
-        {property.gallery_images.length > 1 && (
+        {totalPhotos > 1 && (
           <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-3">
-            {property.gallery_images.map((img, index) => (
-              <button
-                key={img}
-                type="button"
-                onClick={() => setActivePhoto(index)}
-                className={`relative aspect-[4/3] rounded-[2px] overflow-hidden border transition-all ${
-                  activePhoto === index ? 'border-[#A65E44] ring-2 ring-[#A65E44]/40' : 'border-[#E6E0D6] opacity-75 hover:opacity-100'
-                }`}
-              >
-                <Image
-                  src={img}
-                  alt={`Vignette ${index + 1}`}
-                  fill
-                  sizes="120px"
-                  className="object-cover"
-                />
-              </button>
-            ))}
+            {photos.map((img, index) => {
+              const thumbBlur = getBlurDataUrl(img);
+              return (
+                <button
+                  key={img}
+                  type="button"
+                  onClick={() => setActivePhoto(index)}
+                  className={`relative aspect-[4/3] rounded-[2px] overflow-hidden border active:scale-[0.98] transition-[opacity,border-color,transform] duration-200 ${
+                    activePhoto === index
+                      ? 'border-[#A65E44] ring-2 ring-[#A65E44]/40 opacity-100'
+                      : 'border-[#E6E0D6] opacity-75 hover:opacity-100'
+                  }`}
+                >
+                  <Image
+                    src={img}
+                    alt={`Vignette ${index + 1}`}
+                    fill
+                    quality={75}
+                    decoding="async"
+                    placeholder={thumbBlur ? 'blur' : 'empty'}
+                    blurDataURL={thumbBlur}
+                    sizes="(max-width: 640px) 25vw, 140px"
+                    className="object-cover"
+                  />
+                </button>
+              );
+            })}
           </div>
         )}
       </div>

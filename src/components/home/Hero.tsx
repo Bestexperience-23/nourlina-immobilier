@@ -3,7 +3,10 @@
 import React from 'react';
 import Image from 'next/image';
 import { useLanguage } from '@/context/LanguageContext';
+import { getBlurDataUrl } from '@/data/imageBlurData';
 import { ArrowDown, MessageCircle } from 'lucide-react';
+
+const HERO_IMAGE = '/properties/villa-chrifia/photo-1.jpeg';
 
 export function Hero() {
   const { language, t } = useLanguage();
@@ -11,17 +14,22 @@ export function Hero() {
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
     t.agency.whatsappGreeting
   )}`;
+  const heroBlur = getBlurDataUrl(HERO_IMAGE);
 
   return (
     <section className="relative w-full h-[88vh] min-h-[640px] max-h-[960px] flex flex-col justify-center items-center px-6 md:px-10 overflow-hidden text-center">
       {/* Background Architectural Photograph - Real Property from Nourlina Collection */}
       <div className="absolute inset-0 z-0">
         <Image
-          src="/properties/villa-chrifia/photo-1.jpeg"
+          src={HERO_IMAGE}
           alt="Propriété de prestige à Marrakech - Villa Chrifia avec piscine"
           fill
           priority
+          fetchPriority="high"
+          quality={88}
           sizes="100vw"
+          placeholder={heroBlur ? 'blur' : 'empty'}
+          blurDataURL={heroBlur}
           className="object-cover object-center transform scale-[1.01]"
         />
         {/* Darkening Gradient for Editorial Readability */}
@@ -52,7 +60,7 @@ export function Hero() {
         <div className="mt-8 md:mt-10 flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto">
           <a
             href="#collection"
-            className="w-full sm:w-auto px-8 py-3.5 bg-[#A65E44] hover:bg-[#8C4D36] active:scale-[0.98] text-white text-xs uppercase tracking-[0.2em] font-semibold rounded-[2px] transition-all flex items-center justify-center gap-2 shadow-sm"
+            className="w-full sm:w-auto px-8 py-3.5 bg-[#A65E44] hover:bg-[#8C4D36] active:scale-[0.98] text-white text-xs uppercase tracking-[0.2em] font-semibold rounded-[2px] transition-[background-color,transform] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2 shadow-sm"
           >
             <span>{language === 'fr' ? 'Découvrir la Collection (7 Biens)' : 'Explore Properties (7)'}</span>
             <ArrowDown className="w-3.5 h-3.5 text-white/80" />
@@ -62,7 +70,7 @@ export function Hero() {
             href={whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="w-full sm:w-auto px-7 py-3.5 border border-[#C5A880]/80 hover:border-white bg-black/30 hover:bg-white hover:text-[#1A1918] text-white text-xs uppercase tracking-[0.2em] font-semibold rounded-[2px] backdrop-blur-md transition-all flex items-center justify-center gap-2"
+            className="w-full sm:w-auto px-7 py-3.5 border border-[#C5A880]/80 hover:border-white bg-black/30 hover:bg-white hover:text-[#1A1918] active:scale-[0.98] text-white text-xs uppercase tracking-[0.2em] font-semibold rounded-[2px] backdrop-blur-md transition-[background-color,border-color,color,transform] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center gap-2"
           >
             <MessageCircle className="w-3.5 h-3.5 text-[#25D366]" />
             <span>{language === 'fr' ? 'Échanger avec Meriem' : 'Contact Meriem'}</span>
