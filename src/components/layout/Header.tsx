@@ -50,13 +50,13 @@ export function Header() {
           : 'bg-gradient-to-b from-black/60 via-black/25 to-transparent text-white border-b border-white/10'
       }`}
     >
-      <div className="max-w-7xl mx-auto h-full px-5 lg:px-8 flex items-center justify-between gap-4">
+      <div className="max-w-7xl mx-auto h-full px-5 lg:px-6 xl:px-8 flex items-center justify-between gap-3">
         {/* Left Side: Brand Logo + Generously Spaced Navigation Links */}
         <div className="flex items-center shrink-0">
           {/* Brand Logo / Refined Editorial Wordmark Fallback */}
           <Link
             href="/"
-            className="flex items-center gap-3 group focus:outline-none focus-visible:ring-1 focus-visible:ring-[#A65E44] mr-6 xl:mr-12 shrink-0"
+            className="flex items-center gap-3 group focus:outline-none focus-visible:ring-1 focus-visible:ring-[#A65E44] mr-6 xl:mr-8 2xl:mr-12 shrink-0"
             aria-label="Nourlina Immobilier Marrakech - Accueil"
           >
             {hasCustomLogo ? (
@@ -74,13 +74,13 @@ export function Header() {
             ) : (
               <div className="flex flex-col">
                 <span
-                  className={`font-serif text-xl xl:text-2xl tracking-[0.2em] xl:tracking-[0.24em] font-medium uppercase leading-none transition-colors duration-300 ${
+                  className={`font-serif text-xl 2xl:text-2xl tracking-[0.2em] 2xl:tracking-[0.24em] font-medium uppercase leading-none transition-colors duration-300 ${
                     showSolidHeader ? 'text-[#1A1918]' : 'text-white'
                   }`}
                 >
                   NOURLINA
                 </span>
-                <span className="text-[8px] xl:text-[8.5px] tracking-[0.32em] xl:tracking-[0.38em] uppercase font-sans font-semibold mt-1 text-[#C5A880] whitespace-nowrap">
+                <span className="text-[8px] 2xl:text-[8.5px] tracking-[0.3em] 2xl:tracking-[0.38em] uppercase font-sans font-semibold mt-1 text-[#C5A880] whitespace-nowrap">
                   IMMOBILIER MARRAKECH
                 </span>
               </div>
@@ -88,12 +88,12 @@ export function Header() {
           </Link>
 
           {/* Editorial Navigation Links with zero wrap and balanced desktop fit */}
-          <nav className="hidden lg:flex items-center gap-3.5 xl:gap-6 shrink-0">
+          <nav className="hidden lg:flex items-center gap-3.5 xl:gap-4 2xl:gap-6 shrink-0">
             {navLinks.map((link) => (
               <Link
                 key={link.label}
                 href={link.href}
-                className={`group whitespace-nowrap text-[10px] xl:text-[11px] uppercase tracking-[0.1em] xl:tracking-[0.15em] font-medium transition-colors duration-200 relative py-2 ${
+                className={`group whitespace-nowrap text-[10px] xl:text-[10.5px] 2xl:text-[11px] uppercase tracking-[0.09em] xl:tracking-[0.11em] 2xl:tracking-[0.15em] font-medium transition-colors duration-200 relative py-2 ${
                   showSolidHeader
                     ? 'text-[#6E6A63] hover:text-[#1A1918]'
                     : 'text-white/85 hover:text-white'
@@ -107,10 +107,10 @@ export function Header() {
         </div>
 
         {/* Right: Switchers & WhatsApp CTA */}
-        <div className="hidden md:flex items-center gap-2.5 xl:gap-3.5 shrink-0">
+        <div className="hidden md:flex items-center gap-2 xl:gap-2.5 2xl:gap-3.5 shrink-0">
           {/* Currency Switcher */}
           <div
-            className={`inline-flex items-center p-[2px] rounded-[2px] border text-[10.5px] xl:text-[11px] font-medium tracking-[0.08em] ${
+            className={`inline-flex items-center p-[2px] rounded-[2px] border text-[10px] xl:text-[10.5px] 2xl:text-[11px] font-medium tracking-[0.08em] ${
               showSolidHeader
                 ? 'border-[#E6E0D6] bg-white text-[#6E6A63]'
                 : 'border-white/20 bg-black/20 text-white/80'
@@ -119,7 +119,7 @@ export function Header() {
             <button
               type="button"
               onClick={() => setCurrency('MAD')}
-              className={`px-2 xl:px-2.5 py-1 rounded-[1px] transition-all ${
+              className={`px-2 2xl:px-2.5 py-1 rounded-[1px] transition-all ${
                 currency === 'MAD'
                   ? showSolidHeader
                     ? 'bg-[#1A1918] text-white shadow-xs'
@@ -134,7 +134,7 @@ export function Header() {
             <button
               type="button"
               onClick={() => setCurrency('EUR')}
-              className={`px-2 xl:px-2.5 py-1 rounded-[1px] transition-all ${
+              className={`px-2 2xl:px-2.5 py-1 rounded-[1px] transition-all ${
                 currency === 'EUR'
                   ? showSolidHeader
                     ? 'bg-[#1A1918] text-white shadow-xs'
@@ -150,7 +150,7 @@ export function Header() {
 
           {/* Language Switcher */}
           <div
-            className={`inline-flex items-center p-[2px] rounded-[2px] border text-[10.5px] xl:text-[11px] font-medium tracking-[0.08em] ${
+            className={`inline-flex items-center p-[2px] rounded-[2px] border text-[10px] xl:text-[10.5px] 2xl:text-[11px] font-medium tracking-[0.08em] ${
               showSolidHeader
                 ? 'border-[#E6E0D6] bg-white text-[#6E6A63]'
                 : 'border-white/20 bg-black/20 text-white/80'
@@ -159,7 +159,7 @@ export function Header() {
             <button
               type="button"
               onClick={() => setLanguage('fr')}
-              className={`px-2 xl:px-2.5 py-1 rounded-[1px] transition-all ${
+              className={`px-2 2xl:px-2.5 py-1 rounded-[1px] transition-all ${
                 language === 'fr'
                   ? showSolidHeader
                     ? 'bg-[#1A1918] text-white shadow-xs'
@@ -174,7 +174,7 @@ export function Header() {
             <button
               type="button"
               onClick={() => setLanguage('en')}
-              className={`px-2 xl:px-2.5 py-1 rounded-[1px] transition-all ${
+              className={`px-2 2xl:px-2.5 py-1 rounded-[1px] transition-all ${
                 language === 'en'
                   ? showSolidHeader
                     ? 'bg-[#1A1918] text-white shadow-xs'
@@ -193,7 +193,7 @@ export function Header() {
             href={whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className={`group shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 xl:gap-2 px-3 xl:px-4 py-2 xl:py-2.5 rounded-[2px] border text-[10.5px] xl:text-[11px] uppercase tracking-[0.12em] xl:tracking-[0.15em] font-semibold transition-all duration-200 active:scale-[0.98] ${
+            className={`group shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 2xl:gap-2 px-3 2xl:px-4 py-2 2xl:py-2.5 rounded-[2px] border text-[10px] xl:text-[10.5px] 2xl:text-[11px] uppercase tracking-[0.1em] 2xl:tracking-[0.15em] font-semibold transition-[background-color,border-color,color,transform] duration-200 active:scale-[0.98] ${
               showSolidHeader
                 ? 'border-[#A65E44] text-[#A65E44] hover:bg-[#A65E44] hover:text-white'
                 : 'border-white/70 text-white hover:bg-white hover:text-[#1A1918]'
