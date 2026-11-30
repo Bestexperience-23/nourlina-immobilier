@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Property } from '@/types/database';
 import { getBlurDataUrl } from '@/data/imageBlurData';
+import { getCategoryByPropertyType } from '@/data/seoCategories';
 import { useLanguage } from '@/context/LanguageContext';
 import { useCurrency } from '@/context/CurrencyContext';
 import {
@@ -56,6 +57,7 @@ export function PropertyDetailClient({ property }: { property: Property }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [nextPhoto, prevPhoto, totalPhotos]);
 
+  const category = getCategoryByPropertyType(property.property_type);
   const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '212700171306';
   const title = language === 'fr' ? property.title_fr : property.title_en;
   const description = language === 'fr' ? property.description_fr : property.description_en;
@@ -79,14 +81,27 @@ export function PropertyDetailClient({ property }: { property: Property }) {
   return (
     <div>
       {/* Breadcrumb Navigation */}
-      <div className="flex items-center justify-between text-xs text-[#6E6A63] mb-6 border-b border-[#E6E0D6] pb-4">
-        <Link
-          href="/biens"
-          className="inline-flex items-center gap-1.5 hover:text-[#A65E44] transition-colors"
-        >
-          <ChevronLeft className="w-4 h-4" />
-          <span>{language === 'fr' ? 'Retour à la collection' : 'Back to Collection'}</span>
-        </Link>
+      <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[#6E6A63] mb-6 border-b border-[#E6E0D6] pb-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/biens"
+            className="inline-flex items-center gap-1.5 hover:text-[#A65E44] transition-colors"
+          >
+            <ChevronLeft className="w-4 h-4" />
+            <span>{language === 'fr' ? 'Collection' : 'Collection'}</span>
+          </Link>
+          {category && (
+            <>
+              <ChevronRight className="w-3.5 h-3.5 text-[#C5A880]" />
+              <Link
+                href={`/${category.slug}`}
+                className="hover:text-[#A65E44] transition-colors font-medium text-[#1A1918]"
+              >
+                {language === 'fr' ? category.labelFr : category.labelEn}
+              </Link>
+            </>
+          )}
+        </div>
 
         <div className="flex items-center gap-4">
           <span className="font-semibold text-[#1A1918]">Réf : {property.ref_code}</span>

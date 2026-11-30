@@ -1,9 +1,10 @@
 import React from 'react';
 import { Header } from '@/components/layout/Header';
+import { SiteFooter } from '@/components/layout/SiteFooter';
 import { Hero } from '@/components/home/Hero';
 import { PropertyShowcase } from '@/components/home/PropertyShowcase';
 import Link from 'next/link';
-import { ShieldCheck, Award, KeyRound, Users, ArrowUpRight, MessageCircle, Phone, CheckCircle2 } from 'lucide-react';
+import { ShieldCheck, Award, KeyRound, Users, ArrowUpRight, MessageCircle, Phone, CheckCircle2, MapPin } from 'lucide-react';
 
 export default function HomePage() {
   const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '212700171306';
@@ -55,6 +56,26 @@ export default function HomePage() {
                   <CheckCircle2 className="w-4 h-4 text-[#C5A880] shrink-0" />
                   <span>Discrétion et confidentialité absolues pour toutes les transactions</span>
                 </div>
+              </div>
+
+              <div className="mt-5 flex flex-wrap items-center gap-4 text-xs">
+                <Link
+                  href="/acheter-a-marrakech"
+                  className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-[0.14em] text-[#A65E44] hover:text-[#8C4D36] transition-colors"
+                >
+                  <span>Guide Titre Foncier &amp; VNA</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </Link>
+                <span className="text-[#E6E0D6]">|</span>
+                <a
+                  href="https://www.google.com/maps/search/?api=1&query=Nourlina+Immobilier+Marrakech"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 font-medium text-[#6E6A63] hover:text-[#1A1918] transition-colors"
+                >
+                  <MapPin className="w-3.5 h-3.5 text-[#C5A880]" />
+                  <span>Marrakech • Google Maps</span>
+                </a>
               </div>
 
               {/* Lead Advisor Card */}
@@ -175,17 +196,17 @@ export default function HomePage() {
 
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
             {[
-              { type: 'villa', label: 'Villas', count: 'Villas d’exception' },
-              { type: 'riad', label: 'Riads', count: 'Riads historiques' },
-              { type: 'apartment', label: 'Appartements', count: 'Haut standing' },
-              { type: 'hotel', label: 'Hôtels & Maisons d’hôtes', count: 'Tourisme prestige' },
-              { type: 'land', label: 'Terrains', count: 'Domaines & foncier' },
-              { type: 'commercial', label: 'Commerces', count: 'Fonds de commerce' },
+              { href: '/villas-marrakech', label: 'Villas', count: 'Villas d’exception' },
+              { href: '/riads-marrakech', label: 'Riads', count: 'Riads historiques' },
+              { href: '/appartements-gueliz-marrakech', label: 'Appartements', count: 'Haut standing' },
+              { href: '/hotels-amizmiz-marrakech', label: 'Hôtels & Maisons d’hôtes', count: 'Tourisme prestige' },
+              { href: '/terrains-al-haouz-marrakech', label: 'Terrains', count: 'Domaines & foncier' },
+              { href: '/commerces-gueliz-marrakech', label: 'Commerces', count: 'Fonds de commerce' },
             ].map((cat) => (
               <Link
-                key={cat.type}
-                href={`/biens?type=${cat.type}`}
-                className="p-6 bg-white border border-[#E6E0D6] rounded-[2px] hover:border-[#A65E44] hover:shadow-xs transition-all group flex flex-col justify-between min-h-[140px]"
+                key={cat.href}
+                href={cat.href}
+                className="p-6 bg-white border border-[#E6E0D6] rounded-[2px] hover:border-[#A65E44] hover:shadow-xs transition-[border-color,box-shadow] duration-200 group flex flex-col justify-between min-h-[140px]"
               >
                 <span className="text-[10px] uppercase tracking-[0.16em] text-[#6E6A63] group-hover:text-[#A65E44] transition-colors">
                   {cat.count}
@@ -194,7 +215,7 @@ export default function HomePage() {
                   <h3 className="font-serif text-lg font-medium text-[#1A1918] group-hover:text-[#A65E44] transition-colors">
                     {cat.label}
                   </h3>
-                  <div className="w-4 h-[1px] bg-[#C5A880] mt-2 group-hover:w-8 transition-all" />
+                  <div className="w-4 h-[1px] bg-[#C5A880] mt-2 group-hover:w-8 transition-[width] duration-200" />
                 </div>
               </Link>
             ))}
@@ -202,76 +223,7 @@ export default function HomePage() {
         </section>
       </main>
 
-      {/* Deep Obsidian Luxury Footer */}
-      <footer className="bg-[#141414] text-white/70 border-t border-white/10 pt-16 pb-12 px-6 md:px-10">
-        <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 pb-12 border-b border-white/10">
-          {/* Col 1: Identity */}
-          <div>
-            <span className="font-serif text-2xl tracking-[0.24em] font-medium uppercase text-white block">
-              NOURLINA
-            </span>
-            <span className="text-[8.5px] tracking-[0.38em] uppercase font-sans font-semibold text-[#C5A880] block mt-1">
-              IMMOBILIER MARRAKECH
-            </span>
-            <p className="mt-4 text-xs text-white/60 leading-relaxed font-light">
-              Agence immobilière de prestige à Marrakech. Conseils confidentiels, expertises notariales et accompagnement sur-mesure.
-            </p>
-          </div>
-
-          {/* Col 2: Collection */}
-          <div>
-            <h4 className="text-xs uppercase tracking-[0.22em] text-white font-medium mb-4">
-              Catalogue Réel
-            </h4>
-            <ul className="space-y-2 text-xs text-white/60">
-              <li><Link href="/biens?type=villa" className="hover:text-white transition-colors">Villa Chrifia (Golf Argan)</Link></li>
-              <li><Link href="/biens?type=hotel" className="hover:text-white transition-colors">Hôtel de Charme Amizmiz</Link></li>
-              <li><Link href="/biens?type=riad" className="hover:text-white transition-colors">Riad Titré Médina</Link></li>
-              <li><Link href="/biens?type=apartment" className="hover:text-white transition-colors">Appartement Guéliz Centre</Link></li>
-              <li><Link href="/biens?type=commercial" className="hover:text-white transition-colors">Restaurant Guéliz</Link></li>
-              <li><Link href="/biens?type=land" className="hover:text-white transition-colors">Grand Terrain Zerkten</Link></li>
-            </ul>
-          </div>
-
-          {/* Col 3: Secteurs */}
-          <div>
-            <h4 className="text-xs uppercase tracking-[0.22em] text-white font-medium mb-4">
-              Secteurs Clés
-            </h4>
-            <ul className="space-y-2 text-xs text-white/60">
-              <li><Link href="/biens?neighborhood=Guéliz" className="hover:text-white transition-colors">Guéliz Centre</Link></li>
-              <li><Link href="/biens?neighborhood=Médina" className="hover:text-white transition-colors">Médina & Kasbah</Link></li>
-              <li><Link href="/biens?neighborhood=Chrifia" className="hover:text-white transition-colors">Chrifia / Golf Argan</Link></li>
-              <li><Link href="/biens?neighborhood=Amizmiz" className="hover:text-white transition-colors">Route d’Amizmiz</Link></li>
-              <li><Link href="/biens?neighborhood=Palmeraie" className="hover:text-white transition-colors">La Palmeraie</Link></li>
-            </ul>
-          </div>
-
-          {/* Col 4: Contact Direct */}
-          <div>
-            <h4 className="text-xs uppercase tracking-[0.22em] text-white font-medium mb-4">
-              Contact & WhatsApp
-            </h4>
-            <p className="text-xs text-white/80">
-              Conseillère : <strong className="text-white">Meriem</strong>
-            </p>
-            <p className="text-xs text-white/60 mt-1">
-              WhatsApp : <a href={whatsappDirect} target="_blank" rel="noopener noreferrer" className="text-[#C5A880] hover:underline">+212 700 171 306</a>
-            </p>
-            <p className="text-xs text-white/60 mt-1">
-              Email : <a href="mailto:Contact@nourlina-immobilier.com" className="hover:underline">Contact@nourlina-immobilier.com</a>
-            </p>
-            <p className="text-xs text-white/50 mt-4">
-              Marrakech, Maroc
-            </p>
-          </div>
-        </div>
-
-        <div className="max-w-7xl mx-auto pt-8 flex flex-col sm:flex-row items-center justify-between text-[11px] text-white/40">
-          <p>© {new Date().getFullYear()} Nourlina Immobilier Marrakech. Tous droits réservés.</p>
-          <p className="mt-2 sm:mt-0">Titre Foncier • Notariat Marocain • Confidentialité Absolue</p>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

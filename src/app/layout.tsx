@@ -3,37 +3,62 @@ import './globals.css';
 import { LanguageProvider } from '@/context/LanguageContext';
 import { CurrencyProvider } from '@/context/CurrencyContext';
 import { RealEstateAgentJsonLd } from '@/components/seo/JsonLd';
+import { SITE_URL, isPreviewDeployment } from '@/lib/seo';
 
 export const metadata: Metadata = {
-  title: 'Nourlina Immobilier Marrakech | Biens de Prestige & Riads d’Exception',
+  title: 'Nourlina Immobilier Marrakech | Villas, Riads Titrés & Domaines à Vendre',
   description:
-    'Agence immobilière de prestige à Marrakech. Vente et location de riads séculaires, villas d’exception et domaines privés à la Palmeraie, Guéliz, Hivernage et Amelkis.',
+    'Agence immobilière de prestige à Marrakech. Acquisition de villas avec piscine, riads titrés en Médina, appartements à Guéliz, hôtels à Amizmiz et terrains. Vérification Titre Foncier & VNA.',
   keywords: [
     'immobilier marrakech',
-    'villa prestige marrakech',
-    'riad a vendre marrakech',
-    'achat riad medina',
-    'palmeraie marrakech villa',
-    'nourlina immobilier',
-    'luxury real estate marrakech',
+    'agence immobiliere marrakech',
+    'villa a vendre marrakech',
+    'villa avec piscine chrifia marrakech',
+    'riad titré a vendre medina marrakech',
+    'hotel maison d hotes a vendre amizmiz',
+    'appartement gueliz marrakech',
+    'nourlina immobilier marrakech',
   ],
-  authors: [{ name: 'Nourlina Immobilier' }],
-  metadataBase: new URL('https://nourlina-immobilier.com'),
+  authors: [{ name: 'Nourlina Immobilier Marrakech' }],
+  metadataBase: new URL(SITE_URL),
   alternates: {
     canonical: '/',
-    languages: {
-      'fr-FR': '/fr',
-      'en-US': '/en',
-    },
   },
+  robots: isPreviewDeployment
+    ? { index: false, follow: false }
+    : {
+        index: true,
+        follow: true,
+        googleBot: {
+          index: true,
+          follow: true,
+          'max-image-preview': 'large',
+          'max-snippet': -1,
+        },
+      },
   openGraph: {
-    title: 'Nourlina Immobilier Marrakech | Biens de Prestige',
+    title: 'Nourlina Immobilier Marrakech | Villas, Riads Titrés & Hôtels à Vendre',
     description:
-      'Votre partenaire de confiance à Marrakech pour l’acquisition et la gestion de propriétés d’exception.',
-    url: 'https://nourlina-immobilier.com',
-    siteName: 'Nourlina Immobilier',
+      'Votre partenaire de confiance à Marrakech pour l’acquisition de biens de prestige vérifiés (Titre Foncier, VNA, notariat agréé).',
+    url: SITE_URL,
+    siteName: 'Nourlina Immobilier Marrakech',
     locale: 'fr_FR',
     type: 'website',
+    images: [
+      {
+        url: '/og-image.jpg',
+        width: 1200,
+        height: 630,
+        alt: 'Nourlina Immobilier Marrakech — Villas, Riads Titrés & Domaines d’Exception',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Nourlina Immobilier Marrakech | Biens de Prestige à Vendre',
+    description:
+      'Villas avec piscine, riads titrés en Médina, appartements à Guéliz et hôtels à Amizmiz.',
+    images: ['/og-image.jpg'],
   },
   icons: {
     icon: [

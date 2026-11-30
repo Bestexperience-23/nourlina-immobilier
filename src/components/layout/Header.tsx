@@ -36,9 +36,9 @@ export function Header() {
 
   const navLinks = [
     { label: t.nav.collection, href: '/biens' },
-    { label: t.nav.riadsVillas, href: '/biens?type=villa' },
-    { label: t.nav.apartments, href: '/biens?type=apartment' },
-    { label: t.nav.hotelsLand, href: '/biens?type=hotel' },
+    { label: t.nav.riadsVillas, href: '/villas-marrakech' },
+    { label: t.nav.apartments, href: '/appartements-gueliz-marrakech' },
+    { label: t.nav.hotelsLand, href: '/hotels-amizmiz-marrakech' },
     { label: t.nav.agency, href: '/#agence' },
   ];
 
