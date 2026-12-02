@@ -2,14 +2,18 @@ export type PropertyStatus = 'available' | 'reserved' | 'sold';
 export type TransactionType = 'buy' | 'rent' | 'seasonal';
 export type PropertyType = 'villa' | 'riad' | 'apartment' | 'hotel' | 'land' | 'commercial';
 
+export type LegalTitleStatus = 'titre_foncier' | 'requisition' | 'melkia';
+export type MandatePrivacyMode = 'public' | 'off_market';
+export type LeadStatus = 'new' | 'contacted' | 'valued' | 'signed' | 'archived';
+
 export type Neighborhood =
   | 'Guéliz'
   | 'Hivernage'
   | 'Palmeraie'
   | 'Médina'
   | 'Amelkis'
-  | 'Route de l\'Ourika'
-  | 'Route d\'Amizmiz'
+  | "Route de l'Ourika"
+  | "Route d'Amizmiz"
   | 'Targa'
   | 'Agdal';
 
@@ -39,6 +43,38 @@ export interface Property {
   is_featured: boolean;
   agent_name: string;
   created_at: string;
+}
+
+export interface SellerLead {
+  id: string;
+  created_at: string;
+  owner_name: string;
+  phone: string;
+  email: string;
+  property_type: PropertyType;
+  neighborhood: string;
+  area_sqm: number | null;
+  title_status: LegalTitleStatus;
+  privacy_mode: MandatePrivacyMode;
+  asking_price_mad: number | null;
+  wants_valuation: boolean;
+  notes: string;
+  status: LeadStatus;
+  admin_notes: string;
+}
+
+export interface SellerLeadInput {
+  owner_name: string;
+  phone: string;
+  email: string;
+  property_type: PropertyType;
+  neighborhood: string;
+  area_sqm: number | null;
+  title_status: LegalTitleStatus;
+  privacy_mode: MandatePrivacyMode;
+  asking_price_mad: number | null;
+  wants_valuation: boolean;
+  notes: string;
 }
 
 export interface AgencyMetrics {

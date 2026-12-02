@@ -174,6 +174,33 @@ export default function HomePage() {
           </div>
         </section>
 
+        {/* Section 3: Seller / Owner Mandate Invitation */}
+        <section className="px-6 md:px-10 max-w-7xl mx-auto pb-20">
+          <div className="bg-[#141414] text-white rounded-[2px] p-8 md:p-12 flex flex-col lg:flex-row lg:items-center justify-between gap-8 border border-white/10">
+            <div className="max-w-2xl">
+              <span className="text-[10.5px] uppercase tracking-[0.26em] text-[#C5A880] font-semibold block mb-2">
+                Propriétaires Vendeurs • Diffusion Publique ou Off-Market
+              </span>
+              <h2 className="font-serif text-2xl sm:text-3xl md:text-4xl font-medium tracking-tight">
+                Vous souhaitez vendre ou faire estimer votre bien à Marrakech ?
+              </h2>
+              <p className="mt-3 text-xs sm:text-sm text-white/75 font-light leading-relaxed">
+                Villas, riads, appartements, hôtels ou terrains (Titre Foncier, Réquisition ou Melkia) : confiez votre propriété à Meriem pour une estimation réaliste et une présentation confidentielle à des acquéreurs qualifiés.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <Link
+                href="/vendre"
+                className="inline-flex items-center gap-2 px-6 py-3.5 bg-[#A65E44] hover:bg-[#8C4D36] text-white text-xs uppercase tracking-[0.18em] font-semibold rounded-[2px] transition-colors"
+              >
+                <span>Estimer &amp; Confier mon Bien</span>
+                <ArrowUpRight className="w-4 h-4" />
+              </Link>
+            </div>
+          </div>
+        </section>
+
         {/* Section 4: Architectural Categories Quick Access */}
         <section className="py-20 md:py-24 px-6 md:px-10 max-w-7xl mx-auto border-t border-[#E6E0D6]">
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-12">

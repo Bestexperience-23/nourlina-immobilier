@@ -35,3 +35,12 @@ npm run start
    - `NEXT_PUBLIC_MAD_TO_EUR_RATE` (`0.092`)
    - `NEXT_PUBLIC_WHATSAPP_NUMBER` (`212700171306`)
 4. Cliquez sur **Deploy**.
+
+## Espace Vendeurs (`/vendre`) & Tableau de Bord Agence (`/admin`)
+
+1. Dans votre projet Supabase (`SQL Editor`), exécutez le fichier [`supabase/schema.sql`](supabase/schema.sql) pour créer la table `seller_leads`, les politiques RLS, et le bucket Storage `property-images`.
+2. Dans **Supabase → Authentication → Users**, créez le compte email/mot de passe de Meriem pour accéder à `/admin`.
+3. Pour activer l'envoi automatique d'emails à chaque demande vendeur sur `/vendre`, ajoutez sur Vercel :
+   - `RESEND_API_KEY` (compte gratuit sur [resend.com](https://resend.com))
+   - `LEAD_NOTIFICATION_EMAIL` (votre boîte de réception actuelle ou future `Contact@nourlina-immobilier.com`)
+

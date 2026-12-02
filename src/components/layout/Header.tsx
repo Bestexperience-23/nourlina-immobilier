@@ -39,6 +39,7 @@ export function Header() {
     { label: t.nav.riadsVillas, href: '/villas-marrakech' },
     { label: t.nav.apartments, href: '/appartements-gueliz-marrakech' },
     { label: t.nav.hotelsLand, href: '/hotels-amizmiz-marrakech' },
+    { label: t.nav.sell, href: '/vendre' },
     { label: t.nav.agency, href: '/#agence' },
   ];
 

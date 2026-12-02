@@ -50,6 +50,7 @@ export function SiteFooter() {
             Secteurs &amp; Expertise
           </h4>
           <ul className="space-y-2 text-xs text-white/60">
+            <li><Link href="/vendre" className="text-white font-medium hover:text-[#C5A880] transition-colors">Vendre / Estimer votre Bien</Link></li>
             <li><Link href="/acheter-a-marrakech" className="text-[#C5A880] hover:text-white transition-colors">Guide Achat, Titre Foncier &amp; VNA</Link></li>
             <li><Link href="/biens?neighborhood=Gu%C3%A9liz" className="hover:text-white transition-colors">Guéliz Centre</Link></li>
             <li><Link href="/biens?neighborhood=M%C3%A9dina" className="hover:text-white transition-colors">Médina &amp; Kasbah</Link></li>
@@ -93,9 +94,14 @@ export function SiteFooter() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto pt-8 flex flex-col sm:flex-row items-center justify-between text-[11px] text-white/40">
+      <div className="max-w-7xl mx-auto pt-8 flex flex-col sm:flex-row items-center justify-between text-[11px] text-white/40 gap-2">
         <p>© {new Date().getFullYear()} Nourlina Immobilier Marrakech. Tous droits réservés.</p>
-        <p className="mt-2 sm:mt-0">Titre Foncier • Notariat Marocain • Confidentialité Absolue</p>
+        <div className="flex items-center gap-4">
+          <span>Titre Foncier • Notariat Marocain • Confidentialité Absolue</span>
+          <Link href="/admin" className="text-white/50 hover:text-[#C5A880] transition-colors">
+            Espace Agence
+          </Link>
+        </div>
       </div>
     </footer>
   );

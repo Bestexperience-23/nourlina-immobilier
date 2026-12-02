@@ -10,6 +10,7 @@ export interface Translations {
     riadsVillas: string;
     apartments: string;
     hotelsLand: string;
+    sell: string;
     agency: string;
     bookAppointment: string;
   };
@@ -53,7 +54,8 @@ const translations: Record<Language, Translations> = {
       collection: 'Collection',
       riadsVillas: 'Riads & Villas',
       apartments: 'Appartements',
-      hotelsLand: 'Hôtels & Terrains',
+      hotelsLand: 'Hôtels',
+      sell: 'Vendre',
       agency: "L'Agence",
       bookAppointment: 'Prendre Rendez-vous',
     },
@@ -95,7 +97,8 @@ const translations: Record<Language, Translations> = {
       collection: 'Collection',
       riadsVillas: 'Riads & Villas',
       apartments: 'Apartments',
-      hotelsLand: 'Hotels & Land',
+      hotelsLand: 'Hotels',
+      sell: 'Sell',
       agency: 'The Agency',
       bookAppointment: 'Book Appointment',
     },
