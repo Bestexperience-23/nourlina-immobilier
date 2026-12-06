@@ -8,8 +8,7 @@ import { REAL_PROPERTIES } from '@/data/properties';
 import { getBlurDataUrl } from '@/data/imageBlurData';
 import { useLanguage } from '@/context/LanguageContext';
 import { useCurrency } from '@/context/CurrencyContext';
-import { PropertyType } from '@/types/database';
-import { MapPin, Bed, Bath, Maximize2, ShieldCheck, ArrowUpRight, MessageCircle, SlidersHorizontal, RotateCcw } from 'lucide-react';
+import { MapPin, Bed, Bath, Maximize2, ShieldCheck, ArrowUpRight, MessageCircle, RotateCcw } from 'lucide-react';
 
 export function BiensCatalog() {
   const searchParams = useSearchParams();
@@ -153,20 +152,30 @@ export function BiensCatalog() {
       <div className="flex items-center justify-between mb-6 text-xs text-[#6E6A63] tracking-wide">
         <span>
           <strong className="text-[#1A1918] font-semibold">{filteredProperties.length}</strong>{' '}
-          {filteredProperties.length === 1 ? 'propriété trouvée' : 'propriétés trouvées'}
+          {language === 'fr'
+            ? filteredProperties.length === 1
+              ? 'propriété trouvée'
+              : 'propriétés trouvées'
+            : filteredProperties.length === 1
+              ? 'property found'
+              : 'properties found'}
         </span>
       </div>
 
       {/* Properties Grid */}
       {filteredProperties.length === 0 ? (
         <div className="bg-white border border-[#E6E0D6] rounded-[2px] p-12 text-center my-12">
-          <p className="font-serif text-xl text-[#1A1918]">Aucun bien ne correspond à vos critères de recherche.</p>
+          <p className="font-serif text-xl text-[#1A1918]">
+            {language === 'fr'
+              ? 'Aucun bien ne correspond à vos critères de recherche.'
+              : 'No properties match your selected criteria.'}
+          </p>
           <button
             type="button"
             onClick={resetFilters}
             className="mt-4 px-4 py-2 bg-[#A65E44] text-white text-xs uppercase tracking-[0.16em] font-medium rounded-[2px]"
           >
-            Réinitialiser les filtres
+            {language === 'fr' ? 'Réinitialiser les filtres' : 'Reset filters'}
           </button>
         </div>
       ) : (
@@ -240,13 +249,17 @@ export function BiensCatalog() {
                       {property.bedrooms > 0 && (
                         <div className="flex items-center gap-1.5">
                           <Bed className="w-3.5 h-3.5 text-[#C5A880]" />
-                          <span className="tabular-nums font-medium">{property.bedrooms} Ch.</span>
+                          <span className="tabular-nums font-medium">
+                            {property.bedrooms} {language === 'fr' ? 'Ch.' : 'Beds'}
+                          </span>
                         </div>
                       )}
                       {property.bathrooms > 0 && (
                         <div className="flex items-center gap-1.5">
                           <Bath className="w-3.5 h-3.5 text-[#C5A880]" />
-                          <span className="tabular-nums font-medium">{property.bathrooms} SDB</span>
+                          <span className="tabular-nums font-medium">
+                            {property.bathrooms} {language === 'fr' ? 'SDB' : 'Baths'}
+                          </span>
                         </div>
                       )}
                     </div>

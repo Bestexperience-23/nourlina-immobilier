@@ -1,13 +1,11 @@
 import React from 'react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { Header } from '@/components/layout/Header';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { BreadcrumbJsonLd, FaqJsonLd } from '@/components/seo/JsonLd';
-import { SellPropertyForm } from '@/components/sell/SellPropertyForm';
 import { FaqEntry } from '@/data/seoCategories';
 import { absoluteUrl } from '@/lib/seo';
-import { Award, ChevronRight, EyeOff, KeyRound, ShieldCheck, Users } from 'lucide-react';
+import { VendreContentClient } from './VendreContentClient';
 
 export const metadata: Metadata = {
   title: 'Vendre ou Estimer votre Bien à Marrakech | Villa, Riad Titré & Melkia — Nourlina',
@@ -85,100 +83,7 @@ export default function VendrePage() {
       <Header />
 
       <main className="flex-1 pt-28 pb-20 px-6 md:px-10 max-w-7xl mx-auto w-full">
-        {/* Breadcrumb */}
-        <nav aria-label="Fil d'Ariane" className="flex items-center gap-2 text-xs text-[#6E6A63] mb-8 border-b border-[#E6E0D6] pb-4">
-          <Link href="/" className="hover:text-[#A65E44] transition-colors">
-            Accueil
-          </Link>
-          <ChevronRight className="w-3.5 h-3.5 text-[#C5A880]" />
-          <span className="text-[#1A1918] font-medium">Estimer &amp; Vendre votre Bien</span>
-        </nav>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start mb-16">
-          {/* Left Narrative & Reassurance */}
-          <div className="lg:col-span-5 space-y-8">
-            <div>
-              <span className="text-[11px] uppercase tracking-[0.28em] text-[#A65E44] font-semibold block mb-3">
-                Propriétaires Vendeurs • Marrakech &amp; Al Haouz
-              </span>
-              <h1 className="font-serif text-3xl sm:text-4xl md:text-5xl text-[#1A1918] font-medium tracking-tight leading-[1.12]">
-                Confiez la Vente de votre Bien à Meriem
-              </h1>
-              <p className="mt-5 text-sm sm:text-base text-[#6E6A63] font-light leading-relaxed">
-                Que votre propriété dispose d’un <strong className="font-medium text-[#1A1918]">Titre Foncier</strong>, d’une <strong className="font-medium text-[#1A1918]">Réquisition</strong> ou d’une <strong className="font-medium text-[#1A1918]">Melkia</strong>, nous réalisons une estimation réaliste et sélectionnons uniquement des acquéreurs solvables.
-              </p>
-            </div>
-
-            <div className="space-y-4">
-              <div className="p-5 bg-white border border-[#E6E0D6] rounded-[2px] flex items-start gap-3.5">
-                <ShieldCheck className="w-5 h-5 text-[#A65E44] shrink-0 mt-0.5" />
-                <div>
-                  <h2 className="font-serif text-lg font-medium text-[#1A1918]">
-                    Titre Foncier, Réquisition &amp; Melkia
-                  </h2>
-                  <p className="text-xs text-[#6E6A63] mt-1 leading-relaxed font-light">
-                    Audit complet du dossier foncier en amont pour rassurer les acheteurs locaux, MRE et internationaux et éviter les blocages chez le notaire.
-                  </p>
-                </div>
-              </div>
-
-              <div className="p-5 bg-white border border-[#E6E0D6] rounded-[2px] flex items-start gap-3.5">
-                <EyeOff className="w-5 h-5 text-[#A65E44] shrink-0 mt-0.5" />
-                <div>
-                  <h2 className="font-serif text-lg font-medium text-[#1A1918]">
-                    Commercialisation Publique ou Off-Market
-                  </h2>
-                  <p className="text-xs text-[#6E6A63] mt-1 leading-relaxed font-light">
-                    Vous gardez le contrôle : mise en ligne éditoriale soignée sur notre portail ou présentation strictement confidentielle à notre fichier privé.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Verified Track Record */}
-            <div className="grid grid-cols-3 gap-3 pt-2">
-              <div className="p-4 bg-white border border-[#E6E0D6] rounded-[2px]">
-                <Award className="w-4 h-4 text-[#A65E44] mb-2" />
-                <span className="font-serif text-2xl font-medium text-[#1A1918] tabular-nums block">10</span>
-                <span className="text-[10px] uppercase tracking-[0.14em] text-[#6E6A63]">Ans d’expérience</span>
-              </div>
-              <div className="p-4 bg-white border border-[#E6E0D6] rounded-[2px]">
-                <KeyRound className="w-4 h-4 text-[#A65E44] mb-2" />
-                <span className="font-serif text-2xl font-medium text-[#1A1918] tabular-nums block">221</span>
-                <span className="text-[10px] uppercase tracking-[0.14em] text-[#6E6A63]">Biens vendus</span>
-              </div>
-              <div className="p-4 bg-white border border-[#E6E0D6] rounded-[2px]">
-                <Users className="w-4 h-4 text-[#A65E44] mb-2" />
-                <span className="font-serif text-2xl font-medium text-[#1A1918] tabular-nums block">396</span>
-                <span className="text-[10px] uppercase tracking-[0.14em] text-[#6E6A63]">Clients</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Form */}
-          <div className="lg:col-span-7">
-            <SellPropertyForm />
-          </div>
-        </div>
-
-        {/* Seller FAQ Section */}
-        <section className="border-t border-[#E6E0D6] pt-12">
-          <h2 className="font-serif text-2xl sm:text-3xl text-[#1A1918] font-medium mb-8">
-            Questions Fréquentes des Propriétaires Vendeurs
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {SELLER_FAQS.map((faq) => (
-              <div key={faq.questionFr} className="p-6 bg-white border border-[#E6E0D6] rounded-[2px]">
-                <h3 className="font-serif text-lg font-medium text-[#1A1918] mb-2">
-                  {faq.questionFr}
-                </h3>
-                <p className="text-xs sm:text-sm text-[#6E6A63] leading-relaxed font-light">
-                  {faq.answerFr}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
+        <VendreContentClient sellerFaqs={SELLER_FAQS} />
       </main>
 
       <SiteFooter />

@@ -8,14 +8,15 @@ import { getBlurDataUrl } from '@/data/imageBlurData';
 import { getCategoryByPropertyType } from '@/data/seoCategories';
 import { useLanguage } from '@/context/LanguageContext';
 import { useCurrency } from '@/context/CurrencyContext';
+import { triggerOpenConcierge } from '@/lib/chat/events';
 import {
   MapPin,
   Bed,
   Bath,
   Maximize2,
   ShieldCheck,
-  Calendar,
   MessageCircle,
+  MessageSquareText,
   Phone,
   ChevronLeft,
   ChevronRight,
@@ -104,14 +105,24 @@ export function PropertyDetailClient({ property }: { property: Property }) {
         </div>
 
         <div className="flex items-center gap-4">
-          <span className="font-semibold text-[#1A1918]">Réf : {property.ref_code}</span>
+          <span className="font-semibold text-[#1A1918]">
+            {language === 'fr' ? 'Réf' : 'Ref'} : {property.ref_code}
+          </span>
           <button
             type="button"
             onClick={handleShare}
             className="inline-flex items-center gap-1 text-[11px] uppercase tracking-wider text-[#6E6A63] hover:text-[#1A1918]"
           >
             <Share2 className="w-3.5 h-3.5" />
-            <span>{copied ? 'Lien copié' : 'Partager'}</span>
+            <span>
+              {copied
+                ? language === 'fr'
+                  ? 'Lien copié'
+                  : 'Link copied'
+                : language === 'fr'
+                  ? 'Partager'
+                  : 'Share'}
+            </span>
           </button>
         </div>
       </div>
@@ -125,7 +136,11 @@ export function PropertyDetailClient({ property }: { property: Property }) {
           {property.has_titre_foncier && (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-[#C5A880] text-[#A65E44] text-[10px] uppercase tracking-[0.16em] font-semibold rounded-[1px]">
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Titre Foncier Définitif (Conservation Foncière)</span>
+              <span>
+                {language === 'fr'
+                  ? 'Titre Foncier Définitif (Conservation Foncière)'
+                  : 'Definitive Land Title (ANCFCC Registry)'}
+              </span>
             </span>
           )}
           <span className="inline-flex items-center gap-1 text-xs text-[#C5A880] uppercase tracking-[0.16em] font-medium">
@@ -278,7 +293,9 @@ export function PropertyDetailClient({ property }: { property: Property }) {
                 </span>
                 <div className="flex items-center gap-1.5 font-serif text-2xl text-[#A65E44]">
                   <TrendingUp className="w-4 h-4 text-[#A65E44]" />
-                  <span className="tabular-nums font-semibold">{property.rental_yield_estimate}% / an</span>
+                  <span className="tabular-nums font-semibold">
+                    {property.rental_yield_estimate}% / {language === 'fr' ? 'an' : 'yr'}
+                  </span>
                 </div>
               </div>
             )}
@@ -318,9 +335,15 @@ export function PropertyDetailClient({ property }: { property: Property }) {
                 <ShieldCheck className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="font-serif text-lg font-medium text-[#1A1918]">Garantie Notariale & Titre Foncier</h3>
+                <h3 className="font-serif text-lg font-medium text-[#1A1918]">
+                  {language === 'fr'
+                    ? 'Garantie Notariale & Titre Foncier'
+                    : 'Notarial Guarantee & Land Title'}
+                </h3>
                 <p className="text-xs text-[#6E6A63] mt-0.5">
-                  Nourlina Immobilier collabore avec les notaires agréés de Marrakech pour sécuriser chaque étape.
+                  {language === 'fr'
+                    ? 'Nourlina Immobilier collabore avec les notaires agréés de Marrakech pour sécuriser chaque étape.'
+                    : 'Nourlina Immobilier works with accredited Marrakech notaries to secure every closing stage.'}
                 </p>
               </div>
             </div>
@@ -362,6 +385,19 @@ export function PropertyDetailClient({ property }: { property: Property }) {
                 <span>{language === 'fr' ? 'Visiter via WhatsApp' : 'Inquire via WhatsApp'}</span>
               </a>
 
+              <button
+                type="button"
+                onClick={() => triggerOpenConcierge()}
+                className="w-full py-3.5 bg-[#FAF8F5] hover:bg-[#141414] hover:text-white active:scale-[0.99] border border-[#C5A880] hover:border-[#141414] text-[#1A1918] text-xs uppercase tracking-[0.15em] font-semibold rounded-[2px] transition-colors flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A65E44]"
+              >
+                <MessageSquareText className="w-4 h-4 text-[#A65E44]" />
+                <span>
+                  {language === 'fr'
+                    ? 'Poser une question au Concierge'
+                    : 'Ask Digital Concierge'}
+                </span>
+              </button>
+
               <a
                 href={`tel:+${whatsappNumber}`}
                 className="w-full py-3.5 bg-[#1A1918] hover:bg-[#A65E44] active:scale-[0.99] text-white text-xs uppercase tracking-[0.16em] font-semibold rounded-[2px] transition-all flex items-center justify-center gap-2"
@@ -374,12 +410,14 @@ export function PropertyDetailClient({ property }: { property: Property }) {
                 href={`mailto:Contact@nourlina-immobilier.com?subject=Information%20Bien%20Ref%20${property.ref_code}&body=${encodeURIComponent(whatsappMsg)}`}
                 className="w-full py-3 border border-[#E6E0D6] hover:border-[#1A1918] text-[#1A1918] text-xs uppercase tracking-[0.14em] font-medium rounded-[2px] transition-colors flex items-center justify-center"
               >
-                Envoyer un email officiel
+                {language === 'fr' ? 'Envoyer un email officiel' : 'Send Official Email'}
               </a>
             </div>
 
             <p className="mt-4 text-[10px] text-center text-[#6E6A63]">
-              Réponse garantie sous 2 heures • Discrétion absolue
+              {language === 'fr'
+                ? 'Réponse garantie sous 2 heures • Discrétion absolue'
+                : 'Guaranteed response within 2 hours • Absolute discretion'}
             </p>
           </div>
         </div>

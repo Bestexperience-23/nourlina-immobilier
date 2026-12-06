@@ -125,7 +125,9 @@ export function PropertyShowcase() {
                     {property.bathrooms > 0 && (
                       <div className="flex items-center gap-1.5">
                         <Bath className="w-3.5 h-3.5 text-[#C5A880]" />
-                        <span className="tabular-nums font-medium">{property.bathrooms} SDB</span>
+                        <span className="tabular-nums font-medium">
+                          {property.bathrooms} {language === 'fr' ? 'SDB' : 'Baths'}
+                        </span>
                       </div>
                     )}
                   </div>

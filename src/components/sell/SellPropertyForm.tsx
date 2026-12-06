@@ -491,7 +491,9 @@ export function SellPropertyForm() {
               className="inline-flex items-center gap-1.5 font-semibold text-[#1A1918] underline"
             >
               <MessageCircle className="w-3.5 h-3.5 text-[#25D366]" />
-              <span>Contacter Meriem sur WhatsApp</span>
+              <span>
+                {language === 'fr' ? 'Contacter Meriem sur WhatsApp' : 'Contact Meriem on WhatsApp'}
+              </span>
             </a>
           </div>
         </div>

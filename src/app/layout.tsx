@@ -3,6 +3,7 @@ import './globals.css';
 import { LanguageProvider } from '@/context/LanguageContext';
 import { CurrencyProvider } from '@/context/CurrencyContext';
 import { RealEstateAgentJsonLd } from '@/components/seo/JsonLd';
+import { NourlinaConcierge } from '@/components/chat/NourlinaConcierge';
 import { SITE_URL, isPreviewDeployment } from '@/lib/seo';
 
 export const metadata: Metadata = {
@@ -92,6 +93,7 @@ export default function RootLayout({
         <LanguageProvider>
           <CurrencyProvider>
             {children}
+            <NourlinaConcierge />
           </CurrencyProvider>
         </LanguageProvider>
       </body>
