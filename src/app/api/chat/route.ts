@@ -13,12 +13,7 @@ import {
   detectMessageLanguage,
   detectUserTextLanguage,
 } from '@/lib/chat/prompt';
-import {
-  checkChatRateLimit,
-  checkGlobalBurstLimit,
-  checkVoiceRateLimit,
-  extractClientIp,
-} from '@/lib/chat/rateLimit';
+import { checkDistributedRateLimits, extractClientIp } from '@/lib/chat/rateLimit';
 import {
   CHAT_FUNCTION_DECLARATIONS,
   executeChatTool,
@@ -579,21 +574,14 @@ export async function POST(request: Request) {
   } = parsed.data;
   const fallbackWhatsappUrl = buildFallbackWhatsappUrl(uiLanguage, currentPropertySlug);
 
-  // Protect Gemini quota with global circuit breaker + per-IP chat & voice rate limits
+  // Protect Gemini quota across all instances with distributed Upstash Redis (or in-memory fallback)
   const clientIp = extractClientIp(request);
-  const globalCheck = checkGlobalBurstLimit();
-  const rateCheck = checkChatRateLimit(clientIp);
-  const voiceCheck = audioInput ? checkVoiceRateLimit(clientIp) : { allowed: true as const, remaining: 1 };
+  const rateCheck = await checkDistributedRateLimits({
+    clientIp,
+    hasAudio: Boolean(audioInput),
+  });
 
-  const blockedCheck = !globalCheck.allowed
-    ? globalCheck
-    : !rateCheck.allowed
-      ? rateCheck
-      : !voiceCheck.allowed
-        ? voiceCheck
-        : null;
-
-  if (blockedCheck) {
+  if (!rateCheck.allowed) {
     const body: ChatApiResponse = {
       ok: false,
       code: 'RATE_LIMITED',
@@ -601,7 +589,7 @@ export async function POST(request: Request) {
       fallbackWhatsappUrl,
     };
     return chatJson(body, 429, {
-      'Retry-After': String(blockedCheck.retryAfterSeconds),
+      'Retry-After': String(rateCheck.retryAfterSeconds),
     });
   }
 
