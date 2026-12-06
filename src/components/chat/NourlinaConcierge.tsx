@@ -478,10 +478,14 @@ export function NourlinaConcierge() {
       }
       setIsSending(true);
 
+      const controller = new AbortController();
+      const fetchTimeout = window.setTimeout(() => controller.abort(), 32_000);
+
       try {
         const res = await fetch('/api/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
           body: JSON.stringify({
             messages: historyToSend,
             audioInput: audioPayload,
@@ -560,6 +564,7 @@ export function NourlinaConcierge() {
         };
         setMessages((prev) => [...prev, fallbackMsg]);
       } finally {
+        window.clearTimeout(fetchTimeout);
         setIsSending(false);
       }
     },

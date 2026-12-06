@@ -30,6 +30,7 @@ import { buildFallbackWhatsappUrl } from '@/lib/chat/whatsapp';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 const MAX_RAW_BODY_BYTES = 3_100_000;
 const MAX_HISTORY_MESSAGES = 20;
@@ -47,21 +48,21 @@ const ALLOWED_AUDIO_MIME_TYPES = new Set([
 ]);
 const TRANSCRIPTION_MODELS = [
   'gemini-3.5-flash-lite',
-  'gemini-3.6-flash',
-  'gemini-3.5-flash',
+  'gemini-4-hydrogen',
+  'gemini-3.1-flash-lite',
 ] as const;
 const MAX_TOOL_ROUNDS = 5;
-const GEMINI_CALL_TIMEOUT_MS = 22_000;
-const DEFAULT_GEMINI_MODEL = 'gemini-3.6-flash';
+const GEMINI_CALL_TIMEOUT_MS = 9_500;
+const TRANSCRIPTION_TIMEOUT_MS = 10_000;
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const FALLBACK_GEMINI_MODELS = [
-  'gemini-3.6-flash',
-  'gemini-3.5-flash',
   'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemini-4-hydrogen',
 ] as const;
 const DARIJA_PRIORITY_MODELS = [
   'gemini-4-hydrogen',
-  'gemini-3.6-flash',
-  'gemini-3.5-flash',
+  'gemini-3.1-flash-lite',
   'gemini-3.5-flash-lite',
 ] as const;
 
@@ -101,7 +102,11 @@ function buildModelCandidates(
 function getThinkingConfigForModel(
   modelName: string
 ): { thinkingLevel: ThinkingLevel } | undefined {
-  if (modelName.startsWith('gemini-3.5') || modelName.startsWith('gemini-3.6')) {
+  if (
+    modelName.startsWith('gemini-3.1') ||
+    modelName.startsWith('gemini-3.5') ||
+    modelName.startsWith('gemini-3.6')
+  ) {
     return { thinkingLevel: ThinkingLevel.MINIMAL };
   }
   if (modelName.startsWith('gemini-3') || modelName.startsWith('gemini-4')) {
@@ -408,7 +413,7 @@ async function transcribeVoiceInput(
         ],
         config: {
           thinkingConfig: getThinkingConfigForModel(modelName),
-          abortSignal: AbortSignal.timeout(15_000),
+          abortSignal: AbortSignal.timeout(TRANSCRIPTION_TIMEOUT_MS),
           temperature: 0,
           maxOutputTokens: 300,
         },
@@ -467,11 +472,17 @@ function isAllowedRequestOrigin(request: Request): boolean {
     'www.nourlina-immobilier.com',
   ]);
 
-  const requestHost =
-    request.headers.get('x-forwarded-host')?.split(',')[0]?.trim().toLowerCase() ||
-    request.headers.get('host')?.trim().toLowerCase();
-  if (requestHost) {
-    trustedHosts.add(requestHost);
+  const forwardedHost = request.headers
+    .get('x-forwarded-host')
+    ?.split(',')[0]
+    ?.trim()
+    .toLowerCase();
+  if (forwardedHost) {
+    trustedHosts.add(forwardedHost);
+  }
+  const directHost = request.headers.get('host')?.trim().toLowerCase();
+  if (directHost) {
+    trustedHosts.add(directHost);
   }
 
   for (const envHost of [
