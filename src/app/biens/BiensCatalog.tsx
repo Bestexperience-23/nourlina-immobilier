@@ -4,13 +4,15 @@ import React, { useState, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
+import { Property } from '@/types/database';
 import { REAL_PROPERTIES } from '@/data/properties';
 import { getBlurDataUrl } from '@/data/imageBlurData';
 import { useLanguage } from '@/context/LanguageContext';
 import { useCurrency } from '@/context/CurrencyContext';
 import { MapPin, Bed, Bath, Maximize2, ShieldCheck, ArrowUpRight, MessageCircle, RotateCcw } from 'lucide-react';
 
-export function BiensCatalog() {
+export function BiensCatalog({ properties }: { properties?: Property[] }) {
+  const catalogProperties = useMemo(() => properties ?? REAL_PROPERTIES, [properties]);
   const searchParams = useSearchParams();
   const { language } = useLanguage();
   const { formatPrice } = useCurrency();
@@ -22,8 +24,17 @@ export function BiensCatalog() {
   const [onlyTitled, setOnlyTitled] = useState<boolean>(false);
   const [sortOrder, setSortOrder] = useState<'default' | 'price-asc' | 'price-desc'>('default');
 
+  const neighborhoods = useMemo(() => {
+    const unique = new Set<string>();
+    for (const p of catalogProperties) {
+      const clean = p.neighborhood.trim();
+      if (clean) unique.add(clean);
+    }
+    return Array.from(unique);
+  }, [catalogProperties]);
+
   const filteredProperties = useMemo(() => {
-    return REAL_PROPERTIES.filter((p) => {
+    return catalogProperties.filter((p) => {
       if (selectedType !== 'all' && p.property_type !== selectedType) {
         return false;
       }
@@ -39,7 +50,7 @@ export function BiensCatalog() {
       if (sortOrder === 'price-desc') return b.price_mad - a.price_mad;
       return 0;
     });
-  }, [selectedType, selectedNeighborhood, onlyTitled, sortOrder]);
+  }, [catalogProperties, selectedType, selectedNeighborhood, onlyTitled, sortOrder]);
 
   const resetFilters = () => {
     setSelectedType('all');
@@ -99,12 +110,11 @@ export function BiensCatalog() {
               className="w-full bg-[#FAF8F5] border border-[#E6E0D6] px-3 py-2 text-xs font-medium rounded-[2px] text-[#1A1918] focus:outline-none focus:border-[#A65E44]"
             >
               <option value="all">{language === 'fr' ? 'Tous les secteurs' : 'All Locations'}</option>
-              <option value="Guéliz">Guéliz</option>
-              <option value="Médina">Médina</option>
-              <option value="Chrifia">Chrifia / Golf Argan</option>
-              <option value="Amizmiz">Route d’Amizmiz</option>
-              <option value="Bab Marrakech">Bab Marrakech / Douha</option>
-              <option value="Zerkten">Zerkten (Al Haouz)</option>
+              {neighborhoods.map((sector) => (
+                <option key={sector} value={sector}>
+                  {sector}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -210,10 +220,29 @@ export function BiensCatalog() {
                     </Link>
 
                     {/* Top Badges */}
-                    <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
-                      <span className="px-2.5 py-1 bg-[#1A1918]/85 backdrop-blur-md text-white text-[10px] uppercase tracking-[0.18em] font-medium rounded-[1px]">
-                        {property.ref_code}
-                      </span>
+                    <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
+                      <div className="flex items-center gap-1.5">
+                        <span className="px-2.5 py-1 bg-[#1A1918]/85 backdrop-blur-md text-white text-[10px] uppercase tracking-[0.18em] font-medium rounded-[1px]">
+                          {property.ref_code}
+                        </span>
+                        {property.status !== 'available' && (
+                          <span
+                            className={`px-2 py-1 text-[10px] uppercase tracking-[0.14em] font-semibold rounded-[1px] backdrop-blur-md ${
+                              property.status === 'sold'
+                                ? 'bg-[#A65E44]/95 text-white'
+                                : 'bg-amber-600/95 text-white'
+                            }`}
+                          >
+                            {property.status === 'sold'
+                              ? language === 'fr'
+                                ? 'Vendu'
+                                : 'Sold'
+                              : language === 'fr'
+                                ? 'Réservé'
+                                : 'Reserved'}
+                          </span>
+                        )}
+                      </div>
                       {property.has_titre_foncier && (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white/95 backdrop-blur-md text-[#A65E44] text-[10px] uppercase tracking-[0.16em] font-semibold rounded-[1px] shadow-xs">
                           <ShieldCheck className="w-3 h-3 text-[#A65E44]" />

@@ -273,7 +273,11 @@ function WhatsAppHandoffCard({
   );
 }
 
-export function NourlinaConcierge() {
+export function NourlinaConcierge({
+  serviceAvailable = true,
+}: {
+  serviceAvailable?: boolean;
+} = {}) {
   const pathname = usePathname();
   const { language: siteLanguage } = useLanguage();
   const { formatPrice } = useCurrency();
@@ -733,7 +737,7 @@ export function NourlinaConcierge() {
     }
   };
 
-  if (routeInfo.kind === 'hidden') {
+  if (routeInfo.kind === 'hidden' || !serviceAvailable) {
     return null;
   }
 

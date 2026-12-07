@@ -129,10 +129,29 @@ export function CategoryLandingClient({
                       />
                     </Link>
 
-                    <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
-                      <span className="px-2.5 py-1 bg-[#1A1918]/85 backdrop-blur-md text-white text-[10px] uppercase tracking-[0.18em] font-medium rounded-[1px]">
-                        {property.ref_code}
-                      </span>
+                    <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
+                      <div className="flex items-center gap-1.5">
+                        <span className="px-2.5 py-1 bg-[#1A1918]/85 backdrop-blur-md text-white text-[10px] uppercase tracking-[0.18em] font-medium rounded-[1px]">
+                          {property.ref_code}
+                        </span>
+                        {property.status !== 'available' && (
+                          <span
+                            className={`px-2 py-1 text-[10px] uppercase tracking-[0.14em] font-semibold rounded-[1px] backdrop-blur-md ${
+                              property.status === 'sold'
+                                ? 'bg-[#A65E44]/95 text-white'
+                                : 'bg-amber-600/95 text-white'
+                            }`}
+                          >
+                            {property.status === 'sold'
+                              ? language === 'fr'
+                                ? 'Vendu'
+                                : 'Sold'
+                              : language === 'fr'
+                                ? 'Réservé'
+                                : 'Reserved'}
+                          </span>
+                        )}
+                      </div>
                       {property.has_titre_foncier && (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white/95 backdrop-blur-md text-[#A65E44] text-[10px] uppercase tracking-[0.16em] font-semibold rounded-[1px] shadow-xs">
                           <ShieldCheck className="w-3 h-3 text-[#A65E44]" />

@@ -7,7 +7,11 @@ const DEFAULT_MAD_TO_EUR_RATE = 0.092;
 const SUPABASE_TIMEOUT_MS = 1500;
 const CATALOG_CACHE_TTL_MS = 30_000;
 
-let catalogCache: { items: Property[]; expiresAt: number } | null = null;
+let catalogCache: { allItems: Property[]; expiresAt: number } | null = null;
+
+export function invalidateCatalogCache(): void {
+  catalogCache = null;
+}
 
 export function getMadToEurRate(): number {
   const parsed = Number(process.env.NEXT_PUBLIC_MAD_TO_EUR_RATE);
@@ -180,41 +184,88 @@ async function fetchSupabasePropertiesSafe(): Promise<Property[]> {
 }
 
 /**
- * Fetches available properties from Supabase `public.properties` when accessible,
+ * Fetches all public properties from Supabase `public.properties` when accessible,
  * merging deduplicated baseline properties from `REAL_PROPERTIES`.
  */
-export async function getAvailableCatalog(): Promise<Property[]> {
+export async function getPublicCatalog(options?: { fresh?: boolean }): Promise<Property[]> {
   const now = Date.now();
-  if (catalogCache && now < catalogCache.expiresAt) {
-    return catalogCache.items;
+  if (!options?.fresh && catalogCache && now < catalogCache.expiresAt) {
+    return catalogCache.allItems;
   }
 
   const merged = new Map<string, Property>();
   const slugToRef = new Map<string, string>();
+  const baselineRefs = new Set<string>();
 
   for (const prop of REAL_PROPERTIES) {
     const key = prop.ref_code.toUpperCase();
+    baselineRefs.add(key);
     merged.set(key, prop);
     slugToRef.set(prop.slug.toLowerCase(), key);
   }
 
   const remoteProperties = await fetchSupabasePropertiesSafe();
+  const brandNewRemote: Property[] = [];
+
   for (const remote of remoteProperties) {
     const refKey = remote.ref_code.toUpperCase();
     const existingRefForSlug = slugToRef.get(remote.slug.toLowerCase());
     if (existingRefForSlug && existingRefForSlug !== refKey) {
       merged.delete(existingRefForSlug);
     }
+    if (!baselineRefs.has(refKey)) {
+      brandNewRemote.push(remote);
+    }
     merged.set(refKey, remote);
     slugToRef.set(remote.slug.toLowerCase(), refKey);
   }
 
-  const available = Array.from(merged.values()).filter((p) => p.status === 'available');
+  // Keep featured baseline hero first (when available), place newly created properties right after it,
+  // and keep reserved/sold properties visible at the end as social proof.
+  const baselineUpdated: Property[] = [];
+  for (const [key, value] of merged.entries()) {
+    if (baselineRefs.has(key)) {
+      baselineUpdated.push(value);
+    }
+  }
+
+  const sortedBrandNew = [...brandNewRemote].sort(
+    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  );
+
+  const combined =
+    baselineUpdated.length > 0 && sortedBrandNew.length > 0
+      ? [baselineUpdated[0], ...sortedBrandNew, ...baselineUpdated.slice(1)]
+      : [...sortedBrandNew, ...baselineUpdated];
+
+  const statusRank: Record<PropertyStatus, number> = {
+    available: 0,
+    reserved: 1,
+    sold: 2,
+  };
+  const allItems = combined.sort((a, b) => statusRank[a.status] - statusRank[b.status]);
+
   catalogCache = {
-    items: available,
+    allItems,
     expiresAt: now + CATALOG_CACHE_TTL_MS,
   };
-  return available;
+  return allItems;
+}
+
+/**
+ * Fetches only available properties from Supabase `public.properties` merged with `REAL_PROPERTIES`
+ * for AI Concierge search & recommendations.
+ */
+export async function getAvailableCatalog(options?: { fresh?: boolean }): Promise<Property[]> {
+  const allItems = await getPublicCatalog(options);
+  return allItems.filter((p) => p.status === 'available');
+}
+
+export async function getPropertyBySlug(slug: string): Promise<Property | null> {
+  const target = slug.trim().toLowerCase();
+  if (!target) return null;
+  const allItems = await getPublicCatalog({ fresh: true });
+  return allItems.find((p) => p.slug.toLowerCase() === target) ?? null;
 }
 
 export function toPropertyCardSummary(property: Property): PropertyCardSummary {

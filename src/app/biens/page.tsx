@@ -3,8 +3,11 @@ import type { Metadata } from 'next';
 import { Header } from '@/components/layout/Header';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { BreadcrumbJsonLd } from '@/components/seo/JsonLd';
+import { getPublicCatalog } from '@/lib/chat/catalog';
 import { BiensCatalog } from './BiensCatalog';
 import { absoluteUrl } from '@/lib/seo';
+
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: 'Catalogue des Biens à Vendre Marrakech | Villas, Riads, Hôtels — Nourlina',
@@ -25,7 +28,9 @@ export const metadata: Metadata = {
   },
 };
 
-export default function BiensPage() {
+export default async function BiensPage() {
+  const properties = await getPublicCatalog({ fresh: true });
+
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-[#1A1918] flex flex-col">
       <BreadcrumbJsonLd
@@ -37,7 +42,7 @@ export default function BiensPage() {
       <Header />
       <main className="flex-1 pt-28 pb-20 px-6 md:px-10 max-w-7xl mx-auto w-full">
         <Suspense fallback={<div className="py-20 text-center text-sm text-[#6E6A63]">Chargement du catalogue...</div>}>
-          <BiensCatalog />
+          <BiensCatalog properties={properties} />
         </Suspense>
       </main>
       <SiteFooter />

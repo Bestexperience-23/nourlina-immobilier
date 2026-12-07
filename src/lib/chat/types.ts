@@ -91,6 +91,7 @@ export interface ChatRequestPayload {
 }
 
 export type ChatErrorCode =
+  | 'SERVICE_PAUSED'
   | 'MISSING_API_KEY'
   | 'INVALID_API_KEY'
   | 'RATE_LIMITED'

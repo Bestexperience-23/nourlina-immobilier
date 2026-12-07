@@ -5,14 +5,15 @@ import { SiteFooter } from '@/components/layout/SiteFooter';
 import { BreadcrumbJsonLd, FaqJsonLd } from '@/components/seo/JsonLd';
 import { CategoryLandingClient } from '@/components/seo/CategoryLandingClient';
 import { SEO_CATEGORIES } from '@/data/seoCategories';
-import { REAL_PROPERTIES } from '@/data/properties';
+import { getPublicCatalog } from '@/lib/chat/catalog';
 import { absoluteUrl } from '@/lib/seo';
 
-export function buildCategoryMetadata(slug: string): Metadata {
+export async function buildCategoryMetadata(slug: string): Promise<Metadata> {
   const category = SEO_CATEGORIES[slug];
   if (!category) return {};
 
-  const matching = REAL_PROPERTIES.filter((p) => p.property_type === category.propertyType);
+  const catalog = await getPublicCatalog({ fresh: true });
+  const matching = catalog.filter((p) => p.property_type === category.propertyType);
   const ogImage = matching[0]?.cover_image || '/og-image.jpg';
 
   return {
@@ -41,9 +42,10 @@ export function buildCategoryMetadata(slug: string): Metadata {
   };
 }
 
-export function CategoryLandingView({ slug }: { slug: string }) {
+export async function CategoryLandingView({ slug }: { slug: string }) {
   const category = SEO_CATEGORIES[slug];
-  const properties = REAL_PROPERTIES.filter((p) => p.property_type === category.propertyType);
+  const catalog = await getPublicCatalog({ fresh: true });
+  const properties = catalog.filter((p) => p.property_type === category.propertyType);
 
   const collectionJsonLd = {
     '@context': 'https://schema.org',

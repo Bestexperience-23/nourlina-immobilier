@@ -1,31 +1,34 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
+import type { ConciergeServiceStatus } from '@/lib/conciergeStatus';
+import type { Property, PropertyStatus } from '@/types/database';
 import {
-  LeadStatus,
-  LegalTitleStatus,
-  Property,
-  PropertyStatus,
-  PropertyType,
-  SellerLead,
-} from '@/types/database';
+  PROPERTY_TYPE_LABELS,
+  PropertyFormPanel,
+  type PropertyFormSubmission,
+  TRANSACTION_LABELS,
+} from './PropertyFormPanel';
+import { ServiceStatusCard } from './ServiceStatusCard';
 import {
   AlertTriangle,
   Building2,
   Check,
-  EyeOff,
+  ExternalLink,
   Loader2,
   Lock,
   LogOut,
-  Mail,
   MessageCircle,
-  Phone,
+  Pencil,
   Plus,
   RefreshCw,
+  RotateCcw,
+  Search,
   ShieldCheck,
-  Upload,
-  Users,
+  Trash2,
 } from 'lucide-react';
 
 type AuthState =
@@ -33,145 +36,131 @@ type AuthState =
   | { status: 'signed_out'; error?: string }
   | { status: 'signed_in'; email: string };
 
-type AdminTab = 'leads' | 'properties';
+type StatusFilter = 'all' | 'available' | 'unavailable';
 
-const LEAD_STATUS_META: Record<LeadStatus, { label: string; colorClass: string }> = {
-  new: { label: 'Nouveau', colorClass: 'bg-[#A65E44]/10 text-[#A65E44] border-[#A65E44]/30' },
-  contacted: { label: 'Contacté', colorClass: 'bg-amber-50 text-amber-800 border-amber-200' },
-  valued: { label: 'Estimation faite', colorClass: 'bg-sky-50 text-sky-800 border-sky-200' },
-  signed: { label: 'Mandat signé', colorClass: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
-  archived: { label: 'Archivé', colorClass: 'bg-stone-100 text-[#6E6A63] border-[#E6E0D6]' },
+interface CatalogItem {
+  property: Property;
+  isBaseline: boolean;
+  hasRemoteOverride: boolean;
+}
+
+const STATUS_BADGE_META: Record<PropertyStatus, { label: string; className: string }> = {
+  available: {
+    label: 'Disponible',
+    className: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  },
+  reserved: {
+    label: 'Réservé',
+    className: 'bg-amber-50 text-amber-800 border-amber-200',
+  },
+  sold: {
+    label: 'Vendu par Nourlina',
+    className: 'bg-[#A65E44]/10 text-[#A65E44] border-[#A65E44]/30',
+  },
 };
 
-const TITLE_LABELS: Record<LegalTitleStatus, string> = {
-  titre_foncier: 'Titre Foncier',
-  requisition: 'Réquisition',
-  melkia: 'Melkia',
-};
-
-const TYPE_LABELS: Record<PropertyType, string> = {
-  villa: 'Villa',
-  riad: 'Riad',
-  apartment: 'Appartement',
-  hotel: "Hôtel / Maison d'hôtes",
-  land: 'Terrain',
-  commercial: 'Commerce',
-};
-
-function normalizeWaPhone(phone: string): string {
-  const digits = phone.replace(/\D/g, '');
-  if (digits.startsWith('0') && digits.length === 10) {
-    return `212${digits.slice(1)}`;
+function computeNextRefCode(items: CatalogItem[]): string {
+  let maxNum = 7;
+  for (const item of items) {
+    const match = item.property.ref_code.toUpperCase().match(/^NOUR-(\d+)$/);
+    if (match) {
+      const parsed = Number(match[1]);
+      if (Number.isFinite(parsed) && parsed > maxNum) {
+        maxNum = parsed;
+      }
+    }
   }
-  return digits;
+  return `NOUR-${String(maxNum + 1).padStart(2, '0')}`;
 }
 
-function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 80);
+function buildPublicShareUrl(slug: string): string {
+  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://nourlina-immobilier.ma').replace(
+    /\/+$/,
+    ''
+  );
+  return `${baseUrl}/biens/${slug}`;
 }
 
-async function compressToWebP(file: File, maxWidth = 1600): Promise<Blob> {
-  const img = new Image();
-  const objectUrl = URL.createObjectURL(file);
-
-  try {
-    await new Promise<void>((resolve, reject) => {
-      img.onload = () => resolve();
-      img.onerror = () => reject(new Error('Image invalide'));
-      img.src = objectUrl;
-    });
-
-    const scale = img.width > maxWidth ? maxWidth / img.width : 1;
-    const width = Math.round(img.width * scale);
-    const height = Math.round(img.height * scale);
-
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Canvas context unavailable');
-    ctx.drawImage(img, 0, 0, width, height);
-
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, 'image/webp', 0.85)
-    );
-    if (!blob) throw new Error('WebP conversion failed');
-    return blob;
-  } finally {
-    URL.revokeObjectURL(objectUrl);
-  }
-}
-
-export function AdminDashboardClient() {
-  const supabase = React.useMemo(() => createClient(), []);
+export function AdminDashboardClient({
+  baselineProperties,
+  serviceStatus,
+}: {
+  baselineProperties: Property[];
+  serviceStatus: ConciergeServiceStatus;
+}) {
+  const supabase = useMemo(() => createClient(), []);
 
   const [auth, setAuth] = useState<AuthState>({ status: 'loading' });
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [signingIn, setSigningIn] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<AdminTab>('leads');
-  const [leads, setLeads] = useState<SellerLead[]>([]);
-  const [properties, setProperties] = useState<Property[]>([]);
-  const [statusFilter, setStatusFilter] = useState<LeadStatus | 'all'>('all');
+  const [remoteProperties, setRemoteProperties] = useState<Property[]>([]);
   const [loadingData, setLoadingData] = useState(false);
   const [schemaNotice, setSchemaNotice] = useState<string | null>(null);
-  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
-  const [savedNoticeId, setSavedNoticeId] = useState<string | null>(null);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
 
-  // Add property state
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [newRefCode, setNewRefCode] = useState('');
-  const [newTitleFr, setNewTitleFr] = useState('');
-  const [newTitleEn, setNewTitleEn] = useState('');
-  const [newType, setNewType] = useState<PropertyType>('villa');
-  const [newNeighborhood, setNewNeighborhood] = useState('');
-  const [newPriceMad, setNewPriceMad] = useState('');
-  const [newAreaSqm, setNewAreaSqm] = useState('');
-  const [newBedrooms, setNewBedrooms] = useState('0');
-  const [newBathrooms, setNewBathrooms] = useState('0');
-  const [newHasTitreFoncier, setNewHasTitreFoncier] = useState(true);
-  const [newDescriptionFr, setNewDescriptionFr] = useState('');
-  const [newCoverUrl, setNewCoverUrl] = useState('');
-  const [uploadingImage, setUploadingImage] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<CatalogItem | null>(null);
   const [savingProperty, setSavingProperty] = useState(false);
   const [propertyError, setPropertyError] = useState<string | null>(null);
+  const [updatingStatusRef, setUpdatingStatusRef] = useState<string | null>(null);
+  const [confirmDeleteRef, setConfirmDeleteRef] = useState<string | null>(null);
+  const [deletingRef, setDeletingRef] = useState<string | null>(null);
 
-  const fetchData = useCallback(async () => {
+  const loadProperties = useCallback(async () => {
     setLoadingData(true);
     setSchemaNotice(null);
 
-    const [leadsRes, propsRes] = await Promise.all([
-      supabase.from('seller_leads').select('*').order('created_at', { ascending: false }),
-      supabase.from('properties').select('*').order('created_at', { ascending: false }),
-    ]);
+    const { data, error } = await supabase
+      .from('properties')
+      .select('*')
+      .order('created_at', { ascending: false });
 
-    if (leadsRes.error) {
+    if (error) {
       setSchemaNotice(
-        `Table seller_leads non prête (${leadsRes.error.message}). Exécutez supabase/schema.sql dans Supabase -> SQL Editor.`
+        `Table properties non prête (${error.message}). Vérifiez supabase/schema.sql dans Supabase -> SQL Editor.`
       );
-    } else if (leadsRes.data) {
-      const loaded = leadsRes.data as SellerLead[];
-      setLeads(loaded);
-      const drafts: Record<string, string> = {};
-      loaded.forEach((l) => {
-        drafts[l.id] = l.admin_notes || '';
-      });
-      setNoteDrafts(drafts);
-    }
-
-    if (!propsRes.error && propsRes.data) {
-      setProperties(propsRes.data as Property[]);
+    } else if (data) {
+      setRemoteProperties(data as Property[]);
     }
 
     setLoadingData(false);
   }, [supabase]);
+
+  const revalidatePublicSite = useCallback(
+    async (slug?: string) => {
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+        };
+        if (session?.access_token) {
+          headers.Authorization = `Bearer ${session.access_token}`;
+        }
+
+        const res = await fetch('/api/revalidate', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ slug }),
+        });
+
+        if (res.ok) {
+          setSyncNotice('Catalogue public, sitemap et Concierge IA synchronisés.');
+          window.setTimeout(() => setSyncNotice(null), 3500);
+        }
+      } catch {
+        // ISR (60s) will still refresh automatically even if on-demand trigger fails
+      }
+    },
+    [supabase]
+  );
 
   useEffect(() => {
     let mounted = true;
@@ -179,7 +168,7 @@ export function AdminDashboardClient() {
       if (!mounted) return;
       if (data.session?.user?.email) {
         setAuth({ status: 'signed_in', email: data.session.user.email });
-        void fetchData();
+        void loadProperties();
       } else {
         setAuth({ status: 'signed_out' });
       }
@@ -190,7 +179,7 @@ export function AdminDashboardClient() {
     } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session?.user?.email) {
         setAuth({ status: 'signed_in', email: session.user.email });
-        void fetchData();
+        void loadProperties();
       } else {
         setAuth({ status: 'signed_out' });
       }
@@ -200,7 +189,72 @@ export function AdminDashboardClient() {
       mounted = false;
       subscription.unsubscribe();
     };
-  }, [supabase, fetchData]);
+  }, [supabase, loadProperties]);
+
+  const catalogItems = useMemo<CatalogItem[]>(() => {
+    const baselineByRef = new Map<string, Property>();
+    for (const prop of baselineProperties) {
+      baselineByRef.set(prop.ref_code.toUpperCase(), prop);
+    }
+
+    const remoteByRef = new Map<string, Property>();
+    const brandNewRemote: Property[] = [];
+    for (const prop of remoteProperties) {
+      const refKey = prop.ref_code.toUpperCase();
+      remoteByRef.set(refKey, prop);
+      if (!baselineByRef.has(refKey)) {
+        brandNewRemote.push(prop);
+      }
+    }
+
+    const result: CatalogItem[] = [];
+
+    for (const remote of brandNewRemote) {
+      result.push({
+        property: remote,
+        isBaseline: false,
+        hasRemoteOverride: true,
+      });
+    }
+
+    for (const base of baselineProperties) {
+      const refKey = base.ref_code.toUpperCase();
+      const override = remoteByRef.get(refKey);
+      result.push({
+        property: override ?? base,
+        isBaseline: true,
+        hasRemoteOverride: Boolean(override),
+      });
+    }
+
+    return result;
+  }, [baselineProperties, remoteProperties]);
+
+  const filteredItems = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return catalogItems.filter(({ property }) => {
+      if (statusFilter === 'available' && property.status !== 'available') {
+        return false;
+      }
+      if (statusFilter === 'unavailable' && property.status === 'available') {
+        return false;
+      }
+      if (!query) return true;
+      return (
+        property.ref_code.toLowerCase().includes(query) ||
+        property.title_fr.toLowerCase().includes(query) ||
+        property.neighborhood.toLowerCase().includes(query)
+      );
+    });
+  }, [catalogItems, searchQuery, statusFilter]);
+
+  const availableCount = catalogItems.filter((item) => item.property.status === 'available').length;
+  const unavailableCount = catalogItems.length - availableCount;
+  const suggestedRefCode = useMemo(() => computeNextRefCode(catalogItems), [catalogItems]);
+  const existingSlugs = useMemo(
+    () => catalogItems.map((item) => item.property.slug),
+    [catalogItems]
+  );
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -219,141 +273,198 @@ export function AdminDashboardClient() {
     await supabase.auth.signOut();
   };
 
-  const updateLeadStatus = async (leadId: string, status: LeadStatus) => {
-    const { error } = await supabase.from('seller_leads').update({ status }).eq('id', leadId);
-    if (!error) {
-      setLeads((prev) => prev.map((l) => (l.id === leadId ? { ...l, status } : l)));
-    }
-  };
-
-  const saveLeadNotes = async (leadId: string) => {
-    const admin_notes = noteDrafts[leadId] || '';
-    const { error } = await supabase.from('seller_leads').update({ admin_notes }).eq('id', leadId);
-    if (!error) {
-      setLeads((prev) => prev.map((l) => (l.id === leadId ? { ...l, admin_notes } : l)));
-      setSavedNoticeId(leadId);
-      setTimeout(() => setSavedNoticeId(null), 1800);
-    }
-  };
-
-  const updatePropertyStatus = async (propId: string, status: PropertyStatus) => {
-    const { error } = await supabase.from('properties').update({ status }).eq('id', propId);
-    if (!error) {
-      setProperties((prev) => prev.map((p) => (p.id === propId ? { ...p, status } : p)));
-    }
-  };
-
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadingImage(true);
+  const openCreateForm = () => {
     setPropertyError(null);
-
-    try {
-      const webpBlob = await compressToWebP(file);
-      const fileName = `${Date.now()}-${slugify(file.name.replace(/\.[^.]+$/, ''))}.webp`;
-      const { error } = await supabase.storage
-        .from('property-images')
-        .upload(fileName, webpBlob, { contentType: 'image/webp', upsert: false });
-
-      if (error) {
-        setPropertyError(`Upload Storage échoué : ${error.message}`);
-      } else {
-        const { data } = supabase.storage.from('property-images').getPublicUrl(fileName);
-        setNewCoverUrl(data.publicUrl);
-      }
-    } catch (err) {
-      setPropertyError(err instanceof Error ? err.message : 'Erreur compression WebP');
-    } finally {
-      setUploadingImage(false);
-    }
+    setEditingItem(null);
+    setEditorOpen(true);
   };
 
-  const handleCreateProperty = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const openEditForm = (item: CatalogItem) => {
+    setPropertyError(null);
+    setEditingItem(item);
+    setEditorOpen(true);
+  };
+
+  const handleFormSubmit = async (payload: PropertyFormSubmission) => {
     setSavingProperty(true);
     setPropertyError(null);
 
-    const priceNum = Number(newPriceMad);
-    const areaNum = Number(newAreaSqm) || 0;
-    if (!newTitleFr.trim() || !newNeighborhood.trim() || !Number.isFinite(priceNum) || priceNum <= 0) {
-      setPropertyError('Veuillez renseigner titre, quartier et prix valide.');
+    if (editingItem?.hasRemoteOverride) {
+      const { error } = await supabase
+        .from('properties')
+        .update({
+          status: payload.status,
+          transaction_type: payload.transaction_type,
+          property_type: payload.property_type,
+          title_fr: payload.title_fr,
+          title_en: payload.title_en,
+          description_fr: payload.description_fr,
+          description_en: payload.description_en,
+          neighborhood: payload.neighborhood,
+          price_mad: payload.price_mad,
+          area_sqm: payload.area_sqm,
+          bedrooms: payload.bedrooms,
+          bathrooms: payload.bathrooms,
+          has_titre_foncier: payload.has_titre_foncier,
+          rental_yield_estimate: payload.rental_yield_estimate,
+          features: payload.features,
+          cover_image: payload.cover_image,
+          gallery_images: payload.gallery_images,
+          seo_alt_fr: payload.seo_alt_fr,
+          seo_alt_en: payload.seo_alt_en,
+          is_featured: payload.is_featured,
+        })
+        .eq('id', editingItem.property.id);
+
       setSavingProperty(false);
-      return;
+      if (error) {
+        setPropertyError(`Mise à jour échouée : ${error.message}`);
+        return;
+      }
+    } else {
+      const { error } = await supabase.from('properties').insert({
+        ref_code: payload.ref_code,
+        slug: payload.slug,
+        status: payload.status,
+        transaction_type: payload.transaction_type,
+        property_type: payload.property_type,
+        title_fr: payload.title_fr,
+        title_en: payload.title_en,
+        description_fr: payload.description_fr,
+        description_en: payload.description_en,
+        neighborhood: payload.neighborhood,
+        price_mad: payload.price_mad,
+        area_sqm: payload.area_sqm,
+        bedrooms: payload.bedrooms,
+        bathrooms: payload.bathrooms,
+        has_titre_foncier: payload.has_titre_foncier,
+        rental_yield_estimate: payload.rental_yield_estimate,
+        features: payload.features,
+        cover_image: payload.cover_image,
+        gallery_images: payload.gallery_images,
+        seo_alt_fr: payload.seo_alt_fr,
+        seo_alt_en: payload.seo_alt_en,
+        is_featured: payload.is_featured,
+        agent_name: payload.agent_name,
+      });
+
+      setSavingProperty(false);
+      if (error) {
+        setPropertyError(`Enregistrement échoué : ${error.message}`);
+        return;
+      }
     }
 
-    const cover = newCoverUrl.trim() || '/og-image.jpg';
-    const refCode = newRefCode.trim().toUpperCase() || `NOUR-${String(properties.length + 8).padStart(2, '0')}`;
-    const slug = `${slugify(newTitleFr)}-${Date.now().toString().slice(-4)}`;
+    setEditorOpen(false);
+    setEditingItem(null);
+    await loadProperties();
+    await revalidatePublicSite(payload.slug);
+  };
 
-    const { error } = await supabase.from('properties').insert({
-      ref_code: refCode,
-      slug,
-      status: 'available',
-      transaction_type: 'buy',
-      property_type: newType,
-      title_fr: newTitleFr.trim(),
-      title_en: newTitleEn.trim() || newTitleFr.trim(),
-      description_fr: newDescriptionFr.trim(),
-      description_en: newDescriptionFr.trim(),
-      neighborhood: newNeighborhood.trim(),
-      price_mad: Math.round(priceNum),
-      area_sqm: areaNum,
-      bedrooms: Number(newBedrooms) || 0,
-      bathrooms: Number(newBathrooms) || 0,
-      has_titre_foncier: newHasTitreFoncier,
-      features: [],
-      cover_image: cover,
-      gallery_images: [cover],
-      seo_alt_fr: `${newTitleFr.trim()} - Nourlina Immobilier Marrakech`,
-      seo_alt_en: `${newTitleEn.trim() || newTitleFr.trim()} - Nourlina Real Estate Marrakech`,
-      is_featured: true,
-      agent_name: 'Meriem',
-    });
+  const handleStatusChange = async (item: CatalogItem, nextStatus: PropertyStatus) => {
+    if (item.property.status === nextStatus) return;
 
-    setSavingProperty(false);
+    const refKey = item.property.ref_code;
+    setUpdatingStatusRef(refKey);
+    setPropertyError(null);
+
+    if (item.hasRemoteOverride) {
+      const { error } = await supabase
+        .from('properties')
+        .update({ status: nextStatus })
+        .eq('id', item.property.id);
+
+      if (error) {
+        setSchemaNotice(`Changement de statut impossible : ${error.message}`);
+        setUpdatingStatusRef(null);
+        return;
+      }
+    } else {
+      const p = item.property;
+      const { error } = await supabase.from('properties').insert({
+        ref_code: p.ref_code,
+        slug: p.slug,
+        status: nextStatus,
+        transaction_type: p.transaction_type,
+        property_type: p.property_type,
+        title_fr: p.title_fr,
+        title_en: p.title_en,
+        description_fr: p.description_fr,
+        description_en: p.description_en,
+        neighborhood: p.neighborhood,
+        price_mad: p.price_mad,
+        area_sqm: p.area_sqm,
+        bedrooms: p.bedrooms,
+        bathrooms: p.bathrooms,
+        has_titre_foncier: p.has_titre_foncier,
+        rental_yield_estimate: p.rental_yield_estimate ?? null,
+        features: p.features,
+        cover_image: p.cover_image,
+        gallery_images: p.gallery_images,
+        seo_alt_fr: p.seo_alt_fr,
+        seo_alt_en: p.seo_alt_en,
+        is_featured: p.is_featured,
+        agent_name: p.agent_name || 'Meriem',
+      });
+
+      if (error) {
+        setSchemaNotice(`Changement de statut impossible : ${error.message}`);
+        setUpdatingStatusRef(null);
+        return;
+      }
+    }
+
+    setUpdatingStatusRef(null);
+    await loadProperties();
+    await revalidatePublicSite(item.property.slug);
+  };
+
+  const handleDeleteOrReset = async (item: CatalogItem) => {
+    if (!item.hasRemoteOverride) return;
+
+    const refKey = item.property.ref_code;
+    setDeletingRef(refKey);
+    const { error } = await supabase.from('properties').delete().eq('id', item.property.id);
+    setDeletingRef(null);
+    setConfirmDeleteRef(null);
+
     if (error) {
-      setPropertyError(error.message);
+      setSchemaNotice(`Suppression impossible : ${error.message}`);
       return;
     }
 
-    setNewRefCode('');
-    setNewTitleFr('');
-    setNewTitleEn('');
-    setNewNeighborhood('');
-    setNewPriceMad('');
-    setNewAreaSqm('');
-    setNewDescriptionFr('');
-    setNewCoverUrl('');
-    setShowAddForm(false);
-    await fetchData();
+    await loadProperties();
+    await revalidatePublicSite(item.property.slug);
   };
 
   if (auth.status === 'loading') {
     return (
-      <div className="py-24 flex items-center justify-center text-sm text-[#6E6A63] gap-2">
-        <Loader2 className="w-4 h-4 animate-spin text-[#A65E44]" />
-        <span>Vérification de session...</span>
+      <div className="py-20 flex items-center justify-center gap-3 text-sm text-[#6E6A63]">
+        <Loader2 className="w-5 h-5 animate-spin text-[#A65E44]" />
+        <span>Vérification de votre session agence...</span>
       </div>
     );
   }
 
   if (auth.status === 'signed_out') {
     return (
-      <div className="max-w-md mx-auto mt-10 bg-white border border-[#E6E0D6] rounded-[2px] p-8 shadow-xs">
-        <div className="w-11 h-11 rounded-[2px] bg-[#FAF8F5] border border-[#E6E0D6] flex items-center justify-center text-[#A65E44] mb-5">
+      <div className="max-w-md mx-auto bg-white border border-[#E6E0D6] rounded-[2px] p-8 shadow-xs mt-10">
+        <div className="w-11 h-11 rounded-[2px] bg-[#FAF8F5] border border-[#C5A880] flex items-center justify-center text-[#A65E44] mb-5">
           <Lock className="w-5 h-5" />
         </div>
         <h1 className="font-serif text-2xl font-medium text-[#1A1918]">
-          Connexion Espace Agence
+          Connexion Espace Vitrine
         </h1>
         <p className="mt-1.5 text-xs text-[#6E6A63] font-light">
-          Accès réservé à Meriem &amp; l’équipe Nourlina Immobilier via Supabase Auth.
+          Accès réservé à Meriem &amp; l’équipe Nourlina Immobilier.
         </p>
 
         <form onSubmit={handleLogin} className="mt-6 space-y-4">
           <div>
-            <label htmlFor="admin-email" className="block text-[11px] uppercase tracking-[0.16em] font-semibold text-[#1A1918] mb-1.5">
+            <label
+              htmlFor="admin-email"
+              className="block text-[11px] uppercase tracking-[0.16em] font-semibold text-[#1A1918] mb-1.5"
+            >
               Email Agence
             </label>
             <input
@@ -362,13 +473,16 @@ export function AdminDashboardClient() {
               required
               value={loginEmail}
               onChange={(e) => setLoginEmail(e.target.value)}
-              placeholder="Contact@nourlina-immobilier.com"
+              placeholder="contact@nourlina-immobilier.ma"
               className="w-full bg-[#FAF8F5] border border-[#E6E0D6] focus:border-[#A65E44] rounded-[2px] px-3.5 py-2.5 text-sm focus:outline-none"
             />
           </div>
 
           <div>
-            <label htmlFor="admin-password" className="block text-[11px] uppercase tracking-[0.16em] font-semibold text-[#1A1918] mb-1.5">
+            <label
+              htmlFor="admin-password"
+              className="block text-[11px] uppercase tracking-[0.16em] font-semibold text-[#1A1918] mb-1.5"
+            >
               Mot de passe
             </label>
             <input
@@ -400,35 +514,39 @@ export function AdminDashboardClient() {
     );
   }
 
-  const filteredLeads =
-    statusFilter === 'all' ? leads : leads.filter((l) => l.status === statusFilter);
-  const newCount = leads.filter((l) => l.status === 'new').length;
-  const offMarketCount = leads.filter((l) => l.privacy_mode === 'off_market').length;
-  const signedCount = leads.filter((l) => l.status === 'signed').length;
-
   return (
     <div className="space-y-8">
       {/* Top Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E6E0D6] pb-6">
         <div>
           <span className="text-[10px] uppercase tracking-[0.24em] text-[#A65E44] font-semibold block">
-            Tableau de Bord Privé
+            Espace Privé • Meriem
           </span>
           <h1 className="font-serif text-3xl text-[#1A1918] font-medium">
-            Mandats Vendeurs &amp; Catalogue
+            Catalogue &amp; Vitrine
           </h1>
           <p className="text-xs text-[#6E6A63] mt-1">Connectée en tant que {auth.email}</p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
-            onClick={() => void fetchData()}
+            onClick={openCreateForm}
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#A65E44] hover:bg-[#8C4D36] text-white text-xs uppercase tracking-[0.16em] font-semibold rounded-[2px] transition-colors cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Ajouter un bien</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void loadProperties()}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-[#E6E0D6] hover:border-[#1A1918] text-xs uppercase tracking-[0.14em] rounded-[2px] transition-colors cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loadingData ? 'animate-spin' : ''}`} />
             <span>Actualiser</span>
           </button>
+
           <button
             type="button"
             onClick={() => void handleLogout()}
@@ -440,415 +558,302 @@ export function AdminDashboardClient() {
         </div>
       </div>
 
+      {/* Privacy Guarantee Notice */}
+      <div className="p-4 bg-white border border-[#C5A880]/70 rounded-[2px] flex items-start gap-3 text-xs text-[#1A1918]">
+        <ShieldCheck className="w-4 h-4 text-[#A65E44] shrink-0 mt-0.5" />
+        <p className="leading-relaxed text-[#6E6A63]">
+          <strong className="text-[#1A1918] font-medium">Confidentialité totale :</strong>{' '}
+          les demandes de propriétaires (<code className="text-[#1A1918]">/vendre</code>) vous sont
+          transmises directement sur votre WhatsApp / email et ne sont jamais conservées ici. Cet
+          espace gère uniquement les annonces publiques de votre vitrine.
+        </p>
+      </div>
+
       {schemaNotice && (
         <div className="p-4 bg-amber-50 border border-amber-300 rounded-[2px] flex items-start gap-3 text-xs text-amber-900">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
           <div>
-            <p className="font-semibold">Configuration Supabase SQL requise</p>
+            <p className="font-semibold">Avertissement catalogue Supabase</p>
             <p className="mt-1">{schemaNotice}</p>
           </div>
         </div>
       )}
 
-      {/* Metrics Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-[#E6E0D6] rounded-[2px] p-5">
-          <span className="text-[10px] uppercase tracking-[0.18em] text-[#6E6A63]">Total Demandes</span>
-          <p className="font-serif text-3xl font-medium text-[#1A1918] tabular-nums mt-1">{leads.length}</p>
-        </div>
-        <div className="bg-white border border-[#E6E0D6] rounded-[2px] p-5">
-          <span className="text-[10px] uppercase tracking-[0.18em] text-[#A65E44]">À traiter (Nouveaux)</span>
-          <p className="font-serif text-3xl font-medium text-[#A65E44] tabular-nums mt-1">{newCount}</p>
-        </div>
-        <div className="bg-white border border-[#E6E0D6] rounded-[2px] p-5">
-          <span className="text-[10px] uppercase tracking-[0.18em] text-[#6E6A63]">Confidentiels (Off-Market)</span>
-          <p className="font-serif text-3xl font-medium text-[#1A1918] tabular-nums mt-1">{offMarketCount}</p>
-        </div>
-        <div className="bg-white border border-[#E6E0D6] rounded-[2px] p-5">
-          <span className="text-[10px] uppercase tracking-[0.18em] text-[#6E6A63]">Mandats Signés</span>
-          <p className="font-serif text-3xl font-medium text-emerald-700 tabular-nums mt-1">{signedCount}</p>
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-[#E6E0D6]">
-        <button
-          type="button"
-          onClick={() => setActiveTab('leads')}
-          className={`inline-flex items-center gap-2 px-5 py-3 text-xs uppercase tracking-[0.16em] font-semibold border-b-2 transition-colors cursor-pointer ${
-            activeTab === 'leads'
-              ? 'border-[#A65E44] text-[#A65E44]'
-              : 'border-transparent text-[#6E6A63] hover:text-[#1A1918]'
-          }`}
+      {syncNotice && (
+        <div
+          role="status"
+          className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-[2px] flex items-center gap-2.5 text-xs text-emerald-900"
         >
-          <Users className="w-4 h-4" />
-          <span>Demandes Vendeurs ({leads.length})</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('properties')}
-          className={`inline-flex items-center gap-2 px-5 py-3 text-xs uppercase tracking-[0.16em] font-semibold border-b-2 transition-colors cursor-pointer ${
-            activeTab === 'properties'
-              ? 'border-[#A65E44] text-[#A65E44]'
-              : 'border-transparent text-[#6E6A63] hover:text-[#1A1918]'
-          }`}
-        >
-          <Building2 className="w-4 h-4" />
-          <span>Catalogue Supabase ({properties.length})</span>
-        </button>
-      </div>
-
-      {/* TAB 1: SELLER LEADS */}
-      {activeTab === 'leads' && (
-        <div className="space-y-6">
-          {/* Status Filter Pills */}
-          <div className="flex flex-wrap items-center gap-2">
-            {(['all', 'new', 'contacted', 'valued', 'signed', 'archived'] as const).map((st) => (
-              <button
-                key={st}
-                type="button"
-                onClick={() => setStatusFilter(st)}
-                className={`px-3 py-1.5 text-[11px] uppercase tracking-[0.14em] rounded-[2px] border transition-colors cursor-pointer ${
-                  statusFilter === st
-                    ? 'bg-[#1A1918] text-white border-[#1A1918]'
-                    : 'bg-white text-[#6E6A63] border-[#E6E0D6] hover:border-[#1A1918]'
-                }`}
-              >
-                {st === 'all' ? 'Tous' : LEAD_STATUS_META[st].label}
-              </button>
-            ))}
-          </div>
-
-          {filteredLeads.length === 0 ? (
-            <div className="bg-white border border-[#E6E0D6] rounded-[2px] p-12 text-center text-sm text-[#6E6A63]">
-              Aucune demande vendeur enregistrée dans cette catégorie pour le moment.
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {filteredLeads.map((lead) => {
-                const statusInfo = LEAD_STATUS_META[lead.status] || LEAD_STATUS_META.new;
-                const waUrl = `https://wa.me/${normalizeWaPhone(lead.phone)}?text=${encodeURIComponent(
-                  `Bonjour ${lead.owner_name}, ici Meriem de Nourlina Immobilier Marrakech suite à votre demande pour votre ${TYPE_LABELS[lead.property_type]} (${lead.neighborhood}).`
-                )}`;
-
-                return (
-                  <div
-                    key={lead.id}
-                    className="bg-white border border-[#E6E0D6] rounded-[2px] p-6 space-y-4"
-                  >
-                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#E6E0D6]/70 pb-4">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                          <span className={`px-2.5 py-0.5 text-[10px] uppercase tracking-[0.14em] font-semibold border rounded-[2px] ${statusInfo.colorClass}`}>
-                            {statusInfo.label}
-                          </span>
-                          <span className="px-2.5 py-0.5 text-[10px] uppercase tracking-[0.14em] font-semibold bg-[#FAF8F5] border border-[#E6E0D6] text-[#1A1918] rounded-[2px] inline-flex items-center gap-1">
-                            <ShieldCheck className="w-3 h-3 text-[#A65E44]" />
-                            {TITLE_LABELS[lead.title_status]}
-                          </span>
-                          {lead.privacy_mode === 'off_market' && (
-                            <span className="px-2.5 py-0.5 text-[10px] uppercase tracking-[0.14em] font-semibold bg-[#141414] text-[#C5A880] rounded-[2px] inline-flex items-center gap-1">
-                              <EyeOff className="w-3 h-3" />
-                              Off-Market
-                            </span>
-                          )}
-                          <span className="text-[11px] text-[#6E6A63]">
-                            {new Date(lead.created_at).toLocaleDateString('fr-FR', {
-                              day: '2-digit',
-                              month: 'short',
-                              year: 'numeric',
-                            })}
-                          </span>
-                        </div>
-                        <h3 className="font-serif text-xl font-medium text-[#1A1918]">
-                          {lead.owner_name} — {TYPE_LABELS[lead.property_type]} à {lead.neighborhood}
-                        </h3>
-                        <p className="text-xs text-[#6E6A63] mt-1">
-                          {lead.area_sqm ? `${lead.area_sqm.toLocaleString('fr-FR')} m² • ` : ''}
-                          {lead.asking_price_mad
-                            ? `Prix souhaité : ${lead.asking_price_mad.toLocaleString('fr-FR')} MAD`
-                            : 'Demande d’estimation par Meriem'}
-                        </p>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        <a
-                          href={waUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#25D366] hover:bg-[#20ba59] text-white text-[11px] uppercase tracking-[0.14em] font-semibold rounded-[2px]"
-                        >
-                          <MessageCircle className="w-3.5 h-3.5" />
-                          <span>WhatsApp</span>
-                        </a>
-                        <a
-                          href={`tel:${lead.phone}`}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#E6E0D6] hover:border-[#1A1918] text-xs text-[#1A1918] rounded-[2px]"
-                        >
-                          <Phone className="w-3.5 h-3.5" />
-                          <span>{lead.phone}</span>
-                        </a>
-                        {lead.email && (
-                          <a
-                            href={`mailto:${lead.email}`}
-                            className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#E6E0D6] hover:border-[#1A1918] text-xs text-[#1A1918] rounded-[2px]"
-                          >
-                            <Mail className="w-3.5 h-3.5" />
-                            <span>Email</span>
-                          </a>
-                        )}
-                      </div>
-                    </div>
-
-                    {lead.notes && (
-                      <p className="text-xs text-[#6E6A63] bg-[#FAF8F5] border border-[#E6E0D6]/70 p-3 rounded-[2px]">
-                        <strong className="text-[#1A1918]">Message propriétaire :</strong> {lead.notes}
-                      </p>
-                    )}
-
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-                      <div className="md:col-span-3">
-                        <label className="block text-[10px] uppercase tracking-[0.16em] text-[#6E6A63] font-semibold mb-1">
-                          Avancement dossier
-                        </label>
-                        <select
-                          value={lead.status}
-                          onChange={(e) => void updateLeadStatus(lead.id, e.target.value as LeadStatus)}
-                          className="w-full bg-[#FAF8F5] border border-[#E6E0D6] px-3 py-2 text-xs rounded-[2px] focus:outline-none focus:border-[#A65E44]"
-                        >
-                          {(Object.keys(LEAD_STATUS_META) as LeadStatus[]).map((key) => (
-                            <option key={key} value={key}>
-                              {LEAD_STATUS_META[key].label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div className="md:col-span-7">
-                        <label className="block text-[10px] uppercase tracking-[0.16em] text-[#6E6A63] font-semibold mb-1">
-                          Notes internes Meriem
-                        </label>
-                        <input
-                          type="text"
-                          value={noteDrafts[lead.id] ?? ''}
-                          onChange={(e) =>
-                            setNoteDrafts((prev) => ({ ...prev, [lead.id]: e.target.value }))
-                          }
-                          placeholder="RDV visite, estimation retenue, documents reçus..."
-                          className="w-full bg-[#FAF8F5] border border-[#E6E0D6] px-3 py-2 text-xs rounded-[2px] focus:outline-none focus:border-[#A65E44]"
-                        />
-                      </div>
-
-                      <div className="md:col-span-2">
-                        <button
-                          type="button"
-                          onClick={() => void saveLeadNotes(lead.id)}
-                          className="w-full py-2 px-3 bg-[#1A1918] hover:bg-[#A65E44] text-white text-[11px] uppercase tracking-[0.14em] font-semibold rounded-[2px] transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                        >
-                          {savedNoticeId === lead.id ? (
-                            <>
-                              <Check className="w-3.5 h-3.5" />
-                              <span>Enregistré</span>
-                            </>
-                          ) : (
-                            <span>Sauvegarder</span>
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          <Check className="w-4 h-4 text-emerald-700 shrink-0" />
+          <span>{syncNotice}</span>
         </div>
       )}
 
-      {/* TAB 2: PROPERTIES */}
-      {activeTab === 'properties' && (
-        <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-[#6E6A63]">
-              Biens stockés dans Supabase (table <code className="text-[#1A1918]">properties</code>)
-            </p>
-            <button
-              type="button"
-              onClick={() => setShowAddForm((prev) => !prev)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#A65E44] hover:bg-[#8C4D36] text-white text-xs uppercase tracking-[0.16em] font-semibold rounded-[2px] cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{showAddForm ? 'Fermer' : 'Ajouter un bien'}</span>
-            </button>
-          </div>
+      {/* Storefront Metrics Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white border border-[#E6E0D6] rounded-[2px] p-5">
+          <span className="text-[10px] uppercase tracking-[0.18em] text-[#6E6A63]">
+            Biens en vitrine
+          </span>
+          <p className="font-serif text-3xl font-medium text-[#1A1918] tabular-nums mt-1">
+            {catalogItems.length}
+          </p>
+        </div>
+        <div className="bg-white border border-[#E6E0D6] rounded-[2px] p-5">
+          <span className="text-[10px] uppercase tracking-[0.18em] text-emerald-800">
+            Disponibles
+          </span>
+          <p className="font-serif text-3xl font-medium text-emerald-700 tabular-nums mt-1">
+            {availableCount}
+          </p>
+        </div>
+        <div className="bg-white border border-[#E6E0D6] rounded-[2px] p-5">
+          <span className="text-[10px] uppercase tracking-[0.18em] text-[#A65E44]">
+            Réservés ou Vendus
+          </span>
+          <p className="font-serif text-3xl font-medium text-[#A65E44] tabular-nums mt-1">
+            {unavailableCount}
+          </p>
+        </div>
+      </div>
 
-          {showAddForm && (
-            <form
-              onSubmit={handleCreateProperty}
-              className="bg-white border border-[#E6E0D6] rounded-[2px] p-6 space-y-4"
-            >
-              <h3 className="font-serif text-xl font-medium text-[#1A1918]">
-                Nouveau bien dans Supabase
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <input
-                  type="text"
-                  placeholder="Référence (ex. NOUR-08)"
-                  value={newRefCode}
-                  onChange={(e) => setNewRefCode(e.target.value)}
-                  className="bg-[#FAF8F5] border border-[#E6E0D6] px-3 py-2 text-xs rounded-[2px]"
-                />
-                <select
-                  value={newType}
-                  onChange={(e) => setNewType(e.target.value as PropertyType)}
-                  className="bg-[#FAF8F5] border border-[#E6E0D6] px-3 py-2 text-xs rounded-[2px]"
-                >
-                  {(Object.keys(TYPE_LABELS) as PropertyType[]).map((t) => (
-                    <option key={t} value={t}>
-                      {TYPE_LABELS[t]}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="text"
-                  required
-                  placeholder="Quartier (Guéliz, Chrifia...)"
-                  value={newNeighborhood}
-                  onChange={(e) => setNewNeighborhood(e.target.value)}
-                  className="bg-[#FAF8F5] border border-[#E6E0D6] px-3 py-2 text-xs rounded-[2px]"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <input
-                  type="text"
-                  required
-                  placeholder="Titre FR *"
-                  value={newTitleFr}
-                  onChange={(e) => setNewTitleFr(e.target.value)}
-                  className="bg-[#FAF8F5] border border-[#E6E0D6] px-3 py-2 text-xs rounded-[2px]"
-                />
-                <input
-                  type="text"
-                  placeholder="Titre EN (optionnel)"
-                  value={newTitleEn}
-                  onChange={(e) => setNewTitleEn(e.target.value)}
-                  className="bg-[#FAF8F5] border border-[#E6E0D6] px-3 py-2 text-xs rounded-[2px]"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                <input
-                  type="number"
-                  required
-                  placeholder="Prix MAD *"
-                  value={newPriceMad}
-                  onChange={(e) => setNewPriceMad(e.target.value)}
-                  className="bg-[#FAF8F5] border border-[#E6E0D6] px-3 py-2 text-xs rounded-[2px]"
-                />
-                <input
-                  type="number"
-                  placeholder="Surface m²"
-                  value={newAreaSqm}
-                  onChange={(e) => setNewAreaSqm(e.target.value)}
-                  className="bg-[#FAF8F5] border border-[#E6E0D6] px-3 py-2 text-xs rounded-[2px]"
-                />
-                <input
-                  type="number"
-                  placeholder="Chambres"
-                  value={newBedrooms}
-                  onChange={(e) => setNewBedrooms(e.target.value)}
-                  className="bg-[#FAF8F5] border border-[#E6E0D6] px-3 py-2 text-xs rounded-[2px]"
-                />
-                <input
-                  type="number"
-                  placeholder="Salles de bains"
-                  value={newBathrooms}
-                  onChange={(e) => setNewBathrooms(e.target.value)}
-                  className="bg-[#FAF8F5] border border-[#E6E0D6] px-3 py-2 text-xs rounded-[2px]"
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center gap-4">
-                <label className="inline-flex items-center gap-2 text-xs cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={newHasTitreFoncier}
-                    onChange={(e) => setNewHasTitreFoncier(e.target.checked)}
-                    className="accent-[#A65E44]"
-                  />
-                  <span>Titre Foncier</span>
-                </label>
-
-                <label className="inline-flex items-center gap-2 px-3 py-2 bg-[#FAF8F5] border border-[#E6E0D6] rounded-[2px] text-xs cursor-pointer hover:border-[#A65E44]">
-                  <Upload className="w-3.5 h-3.5 text-[#A65E44]" />
-                  <span>{uploadingImage ? 'Compression WebP...' : 'Uploader photo principale (WebP auto)'}</span>
-                  <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
-                </label>
-
-                {newCoverUrl && (
-                  <span className="text-[11px] text-emerald-700 truncate max-w-xs">
-                    Image prête : {newCoverUrl}
-                  </span>
-                )}
-              </div>
-
-              <textarea
-                rows={3}
-                placeholder="Description FR..."
-                value={newDescriptionFr}
-                onChange={(e) => setNewDescriptionFr(e.target.value)}
-                className="w-full bg-[#FAF8F5] border border-[#E6E0D6] px-3 py-2 text-xs rounded-[2px]"
-              />
-
-              {propertyError && <p className="text-xs text-red-700">{propertyError}</p>}
-
-              <button
-                type="submit"
-                disabled={savingProperty}
-                className="px-6 py-2.5 bg-[#1A1918] hover:bg-[#A65E44] text-white text-xs uppercase tracking-[0.16em] font-semibold rounded-[2px] cursor-pointer"
-              >
-                {savingProperty ? 'Enregistrement...' : 'Enregistrer le bien'}
-              </button>
-            </form>
+      {/* Create / Edit Property Drawer */}
+      {editorOpen && (
+        <PropertyFormPanel
+          key={editingItem?.property.ref_code || 'new-property'}
+          supabase={supabase}
+          initialProperty={editingItem?.property ?? null}
+          isBaselineOverride={Boolean(
+            editingItem?.isBaseline && !editingItem?.hasRemoteOverride
           )}
+          suggestedRefCode={suggestedRefCode}
+          existingSlugs={existingSlugs}
+          saving={savingProperty}
+          errorMessage={propertyError}
+          onCancel={() => {
+            setEditorOpen(false);
+            setEditingItem(null);
+            setPropertyError(null);
+          }}
+          onSubmit={handleFormSubmit}
+        />
+      )}
 
-          {properties.length === 0 ? (
-            <div className="bg-white border border-[#E6E0D6] rounded-[2px] p-10 text-center text-xs text-[#6E6A63]">
-              Aucun bien enregistré dans la table Supabase <code className="text-[#1A1918]">properties</code> pour le moment (les 7 biens actuels du site proviennent des données vérifiées locales).
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {properties.map((prop) => (
-                <div
-                  key={prop.id}
-                  className="bg-white border border-[#E6E0D6] rounded-[2px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                >
-                  <div>
-                    <span className="text-[10px] uppercase tracking-[0.16em] text-[#A65E44] font-semibold">
-                      {prop.ref_code} • {prop.neighborhood}
-                    </span>
-                    <h4 className="font-serif text-lg font-medium text-[#1A1918]">{prop.title_fr}</h4>
-                    <span className="text-xs text-[#6E6A63] tabular-nums">
-                      {prop.price_mad.toLocaleString('fr-FR')} MAD
-                    </span>
+      {/* Search & Status Filters */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E6E0D6] pb-4">
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              { key: 'all', label: `Toutes les annonces (${catalogItems.length})` },
+              { key: 'available', label: `Disponibles (${availableCount})` },
+              { key: 'unavailable', label: `Réservées / Vendues (${unavailableCount})` },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setStatusFilter(tab.key)}
+              className={`px-3.5 py-2 text-xs uppercase tracking-[0.14em] rounded-[2px] border transition-colors cursor-pointer ${
+                statusFilter === tab.key
+                  ? 'bg-[#1A1918] text-white border-[#1A1918]'
+                  : 'bg-white text-[#6E6A63] border-[#E6E0D6] hover:border-[#1A1918]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative w-full sm:w-72">
+          <Search className="w-3.5 h-3.5 text-[#6E6A63] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Référence, titre ou quartier..."
+            className="w-full bg-white border border-[#E6E0D6] focus:border-[#A65E44] rounded-[2px] pl-9 pr-3 py-2 text-xs text-[#1A1918] focus:outline-none"
+          />
+        </div>
+      </div>
+
+      {/* Properties List */}
+      {filteredItems.length === 0 ? (
+        <div className="bg-white border border-[#E6E0D6] rounded-[2px] p-12 text-center space-y-3">
+          <Building2 className="w-7 h-7 text-[#C5A880] mx-auto" />
+          <p className="font-serif text-xl text-[#1A1918]">
+            Aucune propriété ne correspond à ce filtre.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {filteredItems.map((item) => {
+            const prop = item.property;
+            const statusMeta = STATUS_BADGE_META[prop.status];
+            const shareUrl = buildPublicShareUrl(prop.slug);
+            const whatsappShareUrl = `https://wa.me/?text=${encodeURIComponent(
+              `${prop.title_fr} (${prop.ref_code}) — ${prop.price_mad.toLocaleString('fr-FR')} MAD\n${shareUrl}`
+            )}`;
+            const isUpdatingStatus = updatingStatusRef === prop.ref_code;
+            const isConfirmingDelete = confirmDeleteRef === prop.ref_code;
+            const isDeleting = deletingRef === prop.ref_code;
+
+            return (
+              <div
+                key={prop.ref_code}
+                className="bg-white border border-[#E6E0D6] rounded-[2px] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5"
+              >
+                <div className="flex items-start gap-4 min-w-0">
+                  <div className="relative w-24 h-20 sm:w-32 sm:h-24 shrink-0 rounded-[2px] overflow-hidden bg-[#FAF8F5] border border-[#E6E0D6]">
+                    <Image
+                      src={prop.cover_image || '/og-image.jpg'}
+                      alt={prop.title_fr}
+                      fill
+                      unoptimized
+                      sizes="128px"
+                      className="object-cover"
+                    />
                   </div>
 
+                  <div className="min-w-0 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="px-2 py-0.5 bg-[#1A1918] text-white text-[10px] uppercase tracking-[0.16em] font-semibold rounded-[1px]">
+                        {prop.ref_code}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 text-[10px] uppercase tracking-[0.14em] font-semibold border rounded-[1px] ${statusMeta.className}`}
+                      >
+                        {statusMeta.label}
+                      </span>
+                      <span className="text-[11px] text-[#6E6A63]">
+                        {PROPERTY_TYPE_LABELS[prop.property_type]} •{' '}
+                        {TRANSACTION_LABELS[prop.transaction_type]}
+                      </span>
+                      {item.isBaseline && !item.hasRemoteOverride && (
+                        <span className="text-[10px] text-[#6E6A63] bg-[#FAF8F5] border border-[#E6E0D6] px-2 py-0.5 rounded-[1px]">
+                          Catalogue initial
+                        </span>
+                      )}
+                    </div>
+
+                    <h2 className="font-serif text-lg sm:text-xl font-medium text-[#1A1918] leading-snug">
+                      {prop.title_fr}
+                    </h2>
+
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#6E6A63]">
+                      <span className="font-medium text-[#1A1918] tabular-nums">
+                        {prop.price_mad.toLocaleString('fr-FR')} MAD
+                      </span>
+                      <span>{prop.neighborhood}</span>
+                      {prop.area_sqm > 0 && (
+                        <span className="tabular-nums">{prop.area_sqm.toLocaleString()} m²</span>
+                      )}
+                      {prop.bedrooms > 0 && (
+                        <span className="tabular-nums">{prop.bedrooms} ch.</span>
+                      )}
+                      <span className="tabular-nums">
+                        {prop.gallery_images?.length || 1} photo
+                        {(prop.gallery_images?.length || 1) > 1 ? 's' : ''}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Actions & Quick Status */}
+                <div className="flex flex-wrap items-center gap-2.5 lg:justify-end shrink-0 border-t lg:border-t-0 border-[#E6E0D6] pt-3 lg:pt-0">
                   <select
+                    aria-label={`Statut de ${prop.ref_code}`}
+                    disabled={isUpdatingStatus}
                     value={prop.status}
-                    onChange={(e) => void updatePropertyStatus(prop.id, e.target.value as PropertyStatus)}
-                    className="bg-[#FAF8F5] border border-[#E6E0D6] px-3 py-2 text-xs rounded-[2px]"
+                    onChange={(e) =>
+                      void handleStatusChange(item, e.target.value as PropertyStatus)
+                    }
+                    className="bg-[#FAF8F5] border border-[#E6E0D6] focus:border-[#A65E44] px-3 py-2 text-xs font-medium rounded-[2px] text-[#1A1918] focus:outline-none cursor-pointer"
                   >
                     <option value="available">Disponible</option>
                     <option value="reserved">Réservé</option>
                     <option value="sold">Vendu par Nourlina</option>
                   </select>
+
+                  <button
+                    type="button"
+                    onClick={() => openEditForm(item)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#FAF8F5] hover:bg-[#1A1918] hover:text-white border border-[#E6E0D6] text-xs font-medium text-[#1A1918] rounded-[2px] transition-colors cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    <span>Modifier</span>
+                  </button>
+
+                  <Link
+                    href={`/biens/${prop.slug}`}
+                    target="_blank"
+                    className="inline-flex items-center gap-1 px-3 py-2 bg-white hover:border-[#A65E44] border border-[#E6E0D6] text-xs text-[#1A1918] rounded-[2px] transition-colors"
+                    title="Ouvrir la fiche publique"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 text-[#A65E44]" />
+                    <span>Voir</span>
+                  </Link>
+
+                  <a
+                    href={whatsappShareUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-3 py-2 bg-[#25D366]/10 hover:bg-[#25D366]/20 border border-[#25D366]/40 text-xs text-[#146c35] font-medium rounded-[2px] transition-colors"
+                    title="Partager sur WhatsApp"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5 text-[#25D366]" />
+                    <span className="hidden sm:inline">Partager</span>
+                  </a>
+
+                  {item.hasRemoteOverride &&
+                    (isConfirmingDelete ? (
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={isDeleting}
+                          onClick={() => void handleDeleteOrReset(item)}
+                          className="px-2.5 py-2 bg-red-600 hover:bg-red-700 text-white text-[11px] font-semibold rounded-[2px] cursor-pointer"
+                        >
+                          {isDeleting
+                            ? '...'
+                            : item.isBaseline
+                              ? 'Rétablir'
+                              : 'Confirmer'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteRef(null)}
+                          className="px-2.5 py-2 border border-[#E6E0D6] text-[11px] text-[#6E6A63] rounded-[2px] cursor-pointer"
+                        >
+                          Annuler
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteRef(prop.ref_code)}
+                        title={
+                          item.isBaseline
+                            ? "Rétablir l'annonce initiale"
+                            : 'Supprimer cette annonce'
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-2 border border-[#E6E0D6] hover:border-red-300 text-xs text-[#6E6A63] hover:text-red-700 rounded-[2px] transition-colors cursor-pointer"
+                      >
+                        {item.isBaseline ? (
+                          <RotateCcw className="w-3.5 h-3.5" />
+                        ) : (
+                          <Trash2 className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    ))}
                 </div>
-              ))}
-            </div>
-          )}
+              </div>
+            );
+          })}
         </div>
       )}
+
+      {/* Discrete Service & Concierge Period Status */}
+      <ServiceStatusCard status={serviceStatus} />
     </div>
   );
 }

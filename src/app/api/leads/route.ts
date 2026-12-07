@@ -1,20 +1,47 @@
 import { NextResponse } from 'next/server';
-import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { parseSellerLeadPayload } from '@/lib/validation';
 import { sendSellerLeadEmail } from '@/lib/notifications';
+import type { SellerLeadInput } from '@/types/database';
 
-function getServerSupabaseForInsert() {
-  const rawUrl =
-    process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://yjbeytjyiztiiikwcpdq.supabase.co';
-  const supabaseUrl = rawUrl.replace(/\/rest\/v1\/?$/, '');
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    'sb_publishable_V5unbd4C1GppQ64suyVs0g_y4FUNiHh';
+const TYPE_LABELS: Record<SellerLeadInput['property_type'], string> = {
+  villa: 'Villa',
+  riad: 'Riad',
+  apartment: 'Appartement',
+  hotel: "Hôtel / Maison d'hôtes",
+  land: 'Terrain / Domaine',
+  commercial: 'Commerce / Restaurant',
+};
 
-  return createSupabaseClient(supabaseUrl, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+const TITLE_LABELS: Record<SellerLeadInput['title_status'], string> = {
+  titre_foncier: 'Titre Foncier',
+  requisition: 'Réquisition',
+  melkia: 'Melkia',
+};
+
+function buildSellerWhatsappUrl(lead: SellerLeadInput): string {
+  const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '212700171306';
+  const typeLabel = TYPE_LABELS[lead.property_type];
+  const titleLabel = TITLE_LABELS[lead.title_status];
+  const modeLabel = lead.privacy_mode === 'off_market' ? 'Confidentiel (Off-Market)' : 'Public';
+  const priceLine =
+    !lead.wants_valuation && lead.asking_price_mad
+      ? `Prix souhaité : ${lead.asking_price_mad.toLocaleString('fr-FR')} MAD`
+      : 'Souhaite une estimation confidentielle';
+
+  const lines = [
+    `Bonjour Meriem, je suis ${lead.owner_name} et je souhaite confier/vendre mon bien :`,
+    `- Type : ${typeLabel}`,
+    `- Secteur : ${lead.neighborhood}`,
+    ...(lead.area_sqm ? [`- Surface : ${lead.area_sqm.toLocaleString('fr-FR')} m²`] : []),
+    `- Situation foncière : ${titleLabel}`,
+    `- Diffusion : ${modeLabel}`,
+    `- ${priceLine}`,
+    `- Tél : ${lead.phone}`,
+    ...(lead.email ? [`- Email : ${lead.email}`] : []),
+    ...(lead.notes ? [`- Précisions : ${lead.notes}`] : []),
+  ];
+
+  return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(lines.join('\n'))}`;
 }
 
 export async function POST(request: Request) {
@@ -30,54 +57,41 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: parsed.error }, { status: 400 });
   }
 
-  // Silently accept honeypot triggers without writing or emailing spam
+  // Silently accept honeypot triggers without emailing spam
   if (parsed.isBot) {
-    return NextResponse.json({ ok: true, savedInDb: false, emailStatus: 'skipped_not_configured' }, { status: 200 });
+    return NextResponse.json(
+      { ok: true, deliveryMode: 'email', emailStatus: 'skipped_not_configured' },
+      { status: 200 }
+    );
   }
 
   const lead = parsed.data;
-  const supabase = getServerSupabaseForInsert();
+  const whatsappUrl = buildSellerWhatsappUrl(lead);
 
-  // Do NOT chain .select() so anon INSERT-only RLS succeeds cleanly
-  const { error: dbError } = await supabase.from('seller_leads').insert({
-    owner_name: lead.owner_name,
-    phone: lead.phone,
-    email: lead.email,
-    property_type: lead.property_type,
-    neighborhood: lead.neighborhood,
-    area_sqm: lead.area_sqm,
-    title_status: lead.title_status,
-    privacy_mode: lead.privacy_mode,
-    asking_price_mad: lead.asking_price_mad,
-    wants_valuation: lead.wants_valuation,
-    notes: lead.notes,
-    status: 'new',
-  });
-
-  if (dbError) {
-    console.error('Supabase seller_leads insert error:', dbError.code, dbError.message);
-  }
-
+  // Privacy-by-design: never persist seller contact PII or asking prices in a developer-readable CRM table;
+  // route the inquiry directly to Meriem by email and/or WhatsApp.
   const emailStatus = await sendSellerLeadEmail(lead);
-  const savedInDb = !dbError;
 
-  if (!savedInDb && emailStatus !== 'sent') {
+  if (emailStatus === 'failed') {
     return NextResponse.json(
       {
         ok: false,
+        emailStatus,
+        whatsappUrl,
         error:
-          "L'enregistrement est momentanément indisponible. Vous pouvez contacter Meriem directement par WhatsApp ci-dessous.",
+          "L'envoi automatique par email est momentanément indisponible. Vous pouvez transmettre votre dossier directement à Meriem par WhatsApp ci-dessous.",
       },
-      { status: 503 }
+      { status: 502 }
     );
   }
 
   return NextResponse.json(
     {
       ok: true,
-      savedInDb,
+      deliveryMode: emailStatus === 'sent' ? 'email' : 'whatsapp_direct',
       emailStatus,
+      whatsappUrl,
     },
-    { status: 201 }
+    { status: 200 }
   );
 }

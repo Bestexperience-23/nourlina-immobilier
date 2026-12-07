@@ -5,16 +5,17 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useLanguage } from '@/context/LanguageContext';
 import { useCurrency } from '@/context/CurrencyContext';
+import { Property } from '@/types/database';
 import { REAL_PROPERTIES } from '@/data/properties';
 import { getBlurDataUrl } from '@/data/imageBlurData';
 import { MapPin, Bed, Bath, Maximize2, ShieldCheck, ArrowUpRight, MessageCircle } from 'lucide-react';
 
-export function PropertyShowcase() {
+export function PropertyShowcase({ properties }: { properties?: Property[] }) {
   const { language } = useLanguage();
   const { formatPrice } = useCurrency();
   const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '212700171306';
 
-  const allProperties = REAL_PROPERTIES;
+  const allProperties = properties ?? REAL_PROPERTIES;
 
   return (
     <section id="collection" className="py-20 md:py-28 px-6 md:px-10 max-w-7xl mx-auto">
@@ -37,7 +38,11 @@ export function PropertyShowcase() {
           href="/biens"
           className="mt-6 md:mt-0 inline-flex items-center gap-2 px-5 py-2.5 rounded-[2px] border border-[#1A1918] text-xs uppercase tracking-[0.2em] font-medium text-[#1A1918] hover:bg-[#1A1918] hover:text-white transition-all group shrink-0"
         >
-          <span>{language === 'fr' ? 'Voir tout le catalogue (7)' : 'View All Properties (7)'}</span>
+          <span>
+            {language === 'fr'
+              ? `Voir tout le catalogue (${allProperties.length})`
+              : `View All Properties (${allProperties.length})`}
+          </span>
           <ArrowUpRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
         </Link>
       </div>
@@ -77,10 +82,29 @@ export function PropertyShowcase() {
                   </Link>
 
                   {/* Top Badges */}
-                  <div className="absolute top-4 left-4 right-4 flex items-center justify-between pointer-events-none">
-                    <span className="px-3 py-1 bg-[#1A1918]/85 backdrop-blur-md text-white text-[10px] uppercase tracking-[0.2em] font-medium rounded-[1px]">
-                      {property.ref_code}
-                    </span>
+                  <div className="absolute top-4 left-4 right-4 flex items-center justify-between gap-2 pointer-events-none">
+                    <div className="flex items-center gap-1.5">
+                      <span className="px-3 py-1 bg-[#1A1918]/85 backdrop-blur-md text-white text-[10px] uppercase tracking-[0.2em] font-medium rounded-[1px]">
+                        {property.ref_code}
+                      </span>
+                      {property.status !== 'available' && (
+                        <span
+                          className={`px-2.5 py-1 text-[10px] uppercase tracking-[0.16em] font-semibold rounded-[1px] backdrop-blur-md ${
+                            property.status === 'sold'
+                              ? 'bg-[#A65E44]/95 text-white'
+                              : 'bg-amber-600/95 text-white'
+                          }`}
+                        >
+                          {property.status === 'sold'
+                            ? language === 'fr'
+                              ? 'Vendu'
+                              : 'Sold'
+                            : language === 'fr'
+                              ? 'Réservé'
+                              : 'Reserved'}
+                        </span>
+                      )}
+                    </div>
                     {property.has_titre_foncier && (
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white/95 backdrop-blur-md text-[#A65E44] text-[10px] uppercase tracking-[0.16em] font-semibold rounded-[1px] shadow-xs">
                         <ShieldCheck className="w-3 h-3 text-[#A65E44]" />

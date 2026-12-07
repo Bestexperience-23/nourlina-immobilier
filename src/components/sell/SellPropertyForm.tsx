@@ -19,11 +19,10 @@ type FormState =
   | { status: 'submitting' }
   | {
       status: 'success';
-      savedInDb: boolean;
-      emailStatus: string;
+      deliveryMode: 'email' | 'whatsapp_direct';
       whatsappUrl: string;
     }
-  | { status: 'error'; message: string };
+  | { status: 'error'; message: string; whatsappUrl?: string };
 
 const PROPERTY_TYPE_OPTIONS: Array<{ value: PropertyType; fr: string; en: string }> = [
   { value: 'villa', fr: 'Villa', en: 'Villa' },
@@ -124,8 +123,9 @@ export function SellPropertyForm() {
       const data = (await response.json()) as {
         ok?: boolean;
         error?: string;
-        savedInDb?: boolean;
+        deliveryMode?: 'email' | 'whatsapp_direct';
         emailStatus?: string;
+        whatsappUrl?: string;
       };
 
       if (!response.ok || !data.ok) {
@@ -136,15 +136,15 @@ export function SellPropertyForm() {
             (language === 'fr'
               ? 'Une erreur est survenue lors de l’envoi.'
               : 'An error occurred while submitting.'),
+          whatsappUrl: data.whatsappUrl || buildWhatsAppLink(),
         });
         return;
       }
 
       setFormState({
         status: 'success',
-        savedInDb: Boolean(data.savedInDb),
-        emailStatus: data.emailStatus || 'skipped_not_configured',
-        whatsappUrl: buildWhatsAppLink(),
+        deliveryMode: data.deliveryMode === 'email' ? 'email' : 'whatsapp_direct',
+        whatsappUrl: data.whatsappUrl || buildWhatsAppLink(),
       });
     } catch {
       setFormState({
@@ -158,20 +158,30 @@ export function SellPropertyForm() {
   };
 
   if (formState.status === 'success') {
+    const sentByEmail = formState.deliveryMode === 'email';
+
     return (
       <div className="bg-white border border-[#E6E0D6] rounded-[2px] p-8 md:p-10 shadow-xs">
         <div className="w-12 h-12 rounded-[2px] bg-[#FAF8F5] border border-[#C5A880] flex items-center justify-center text-[#A65E44] mb-5">
           <CheckCircle2 className="w-6 h-6" />
         </div>
         <h3 className="font-serif text-2xl sm:text-3xl text-[#1A1918] font-medium">
-          {language === 'fr'
-            ? 'Votre dossier a bien été transmis à Meriem'
-            : 'Your property inquiry has been received'}
+          {sentByEmail
+            ? language === 'fr'
+              ? 'Votre dossier a bien été transmis directement à Meriem'
+              : 'Your property inquiry has been sent directly to Meriem'
+            : language === 'fr'
+              ? 'Votre dossier confidentiel est prêt pour Meriem'
+              : 'Your confidential brief is ready for Meriem'}
         </h3>
         <p className="mt-3 text-sm text-[#6E6A63] leading-relaxed font-light">
-          {language === 'fr'
-            ? 'Merci pour votre confiance. Votre demande a été enregistrée de manière confidentielle dans notre espace agence. Meriem reviendra vers vous sous 24 heures pour convenir d’un premier échange ou d’une visite.'
-            : 'Thank you for your trust. Your property details have been logged confidentially. Meriem will reach out within 24 hours.'}
+          {sentByEmail
+            ? language === 'fr'
+              ? 'Merci pour votre confiance. Votre demande a été acheminée directement par email confidentiel à Meriem sans conservation sur une base tierce. Elle reviendra vers vous sous 24 heures.'
+              : 'Thank you for your trust. Your inquiry was sent straight to Meriem’s confidential inbox with no external database storage. She will reply within 24 hours.'
+            : language === 'fr'
+              ? 'Pour préserver une discrétion totale sans stockage intermédiaire, transmettez maintenant votre récapitulatif en un clic directement sur le WhatsApp privé de Meriem.'
+              : 'To guarantee total discretion with no intermediary storage, tap below to send your prepared property summary directly to Meriem on WhatsApp.'}
         </p>
 
         <div className="mt-6 flex flex-wrap items-center gap-4">
@@ -183,9 +193,13 @@ export function SellPropertyForm() {
           >
             <MessageCircle className="w-4 h-4" />
             <span>
-              {language === 'fr'
-                ? 'Envoyer aussi sur WhatsApp à Meriem'
-                : 'Also send via WhatsApp to Meriem'}
+              {sentByEmail
+                ? language === 'fr'
+                  ? 'Doubler sur WhatsApp avec Meriem'
+                  : 'Also send via WhatsApp to Meriem'
+                : language === 'fr'
+                  ? 'Envoyer à Meriem sur WhatsApp'
+                  : 'Send to Meriem on WhatsApp'}
             </span>
           </a>
 

@@ -4,6 +4,7 @@ import { LanguageProvider } from '@/context/LanguageContext';
 import { CurrencyProvider } from '@/context/CurrencyContext';
 import { RealEstateAgentJsonLd } from '@/components/seo/JsonLd';
 import { NourlinaConcierge } from '@/components/chat/NourlinaConcierge';
+import { getConciergeServiceStatus } from '@/lib/conciergeStatus';
 import { SITE_URL, isPreviewDeployment } from '@/lib/seo';
 
 export const metadata: Metadata = {
@@ -75,6 +76,8 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const conciergeStatus = getConciergeServiceStatus();
+
   return (
     <html lang="fr">
       <head>
@@ -93,7 +96,7 @@ export default function RootLayout({
         <LanguageProvider>
           <CurrencyProvider>
             {children}
-            <NourlinaConcierge />
+            <NourlinaConcierge serviceAvailable={conciergeStatus.isEnabledBySchedule} />
           </CurrencyProvider>
         </LanguageProvider>
       </body>

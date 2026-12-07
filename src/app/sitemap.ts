@@ -1,10 +1,13 @@
 import type { MetadataRoute } from 'next';
-import { REAL_PROPERTIES } from '@/data/properties';
 import { CATEGORY_LIST } from '@/data/seoCategories';
+import { getPublicCatalog } from '@/lib/chat/catalog';
 import { SITE_URL } from '@/lib/seo';
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export const revalidate = 60;
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
+  const properties = await getPublicCatalog({ fresh: true });
 
   const staticRoutes: MetadataRoute.Sitemap = [
     {
@@ -40,7 +43,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.9,
   }));
 
-  const propertyRoutes: MetadataRoute.Sitemap = REAL_PROPERTIES.map((property) => ({
+  const propertyRoutes: MetadataRoute.Sitemap = properties.map((property) => ({
     url: `${SITE_URL}/biens/${property.slug}`,
     lastModified: new Date(property.created_at),
     changeFrequency: 'weekly',

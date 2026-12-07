@@ -25,7 +25,13 @@ import {
   TrendingUp,
 } from 'lucide-react';
 
-export function PropertyDetailClient({ property }: { property: Property }) {
+export function PropertyDetailClient({
+  property,
+  conciergeAvailable = true,
+}: {
+  property: Property;
+  conciergeAvailable?: boolean;
+}) {
   const { language } = useLanguage();
   const { formatPrice } = useCurrency();
   const [activePhoto, setActivePhoto] = useState<number>(0);
@@ -133,6 +139,23 @@ export function PropertyDetailClient({ property }: { property: Property }) {
           <span className="px-3 py-1 bg-[#1A1918] text-white text-[10px] uppercase tracking-[0.2em] font-medium rounded-[1px]">
             {property.property_type.toUpperCase()}
           </span>
+          {property.status !== 'available' && (
+            <span
+              className={`px-3 py-1 text-[10px] uppercase tracking-[0.16em] font-semibold rounded-[1px] ${
+                property.status === 'sold'
+                  ? 'bg-[#A65E44] text-white'
+                  : 'bg-amber-600 text-white'
+              }`}
+            >
+              {property.status === 'sold'
+                ? language === 'fr'
+                  ? 'Vendu par Nourlina'
+                  : 'Sold by Nourlina'
+                : language === 'fr'
+                  ? 'Bien Réservé'
+                  : 'Reserved'}
+            </span>
+          )}
           {property.has_titre_foncier && (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-[#C5A880] text-[#A65E44] text-[10px] uppercase tracking-[0.16em] font-semibold rounded-[1px]">
               <ShieldCheck className="w-3.5 h-3.5" />
@@ -385,18 +408,20 @@ export function PropertyDetailClient({ property }: { property: Property }) {
                 <span>{language === 'fr' ? 'Visiter via WhatsApp' : 'Inquire via WhatsApp'}</span>
               </a>
 
-              <button
-                type="button"
-                onClick={() => triggerOpenConcierge()}
-                className="w-full py-3.5 bg-[#FAF8F5] hover:bg-[#141414] hover:text-white active:scale-[0.99] border border-[#C5A880] hover:border-[#141414] text-[#1A1918] text-xs uppercase tracking-[0.15em] font-semibold rounded-[2px] transition-colors flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A65E44]"
-              >
-                <MessageSquareText className="w-4 h-4 text-[#A65E44]" />
-                <span>
-                  {language === 'fr'
-                    ? 'Poser une question au Concierge'
-                    : 'Ask Digital Concierge'}
-                </span>
-              </button>
+              {conciergeAvailable && (
+                <button
+                  type="button"
+                  onClick={() => triggerOpenConcierge()}
+                  className="w-full py-3.5 bg-[#FAF8F5] hover:bg-[#141414] hover:text-white active:scale-[0.99] border border-[#C5A880] hover:border-[#141414] text-[#1A1918] text-xs uppercase tracking-[0.15em] font-semibold rounded-[2px] transition-colors flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A65E44]"
+                >
+                  <MessageSquareText className="w-4 h-4 text-[#A65E44]" />
+                  <span>
+                    {language === 'fr'
+                      ? 'Poser une question au Concierge'
+                      : 'Ask Digital Concierge'}
+                  </span>
+                </button>
+              )}
 
               <a
                 href={`tel:+${whatsappNumber}`}

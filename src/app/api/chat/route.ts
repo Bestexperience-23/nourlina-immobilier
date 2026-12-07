@@ -7,6 +7,7 @@ import {
   type Part,
 } from '@google/genai';
 import { getMadToEurRate, getPropertyDetails } from '@/lib/chat/catalog';
+import { getConciergeServiceStatus } from '@/lib/conciergeStatus';
 import {
   buildConciergeSystemPrompt,
   cleanDarijaReply,
@@ -329,6 +330,7 @@ function buildErrorMessages(
     switch (code) {
       case 'RATE_LIMITED':
         return 'Too many requests in a short time. Please wait a moment or continue directly with Meriem on WhatsApp.';
+      case 'SERVICE_PAUSED':
       case 'MISSING_API_KEY':
       case 'INVALID_API_KEY':
       case 'MODEL_UNAVAILABLE':
@@ -342,6 +344,7 @@ function buildErrorMessages(
   switch (code) {
     case 'RATE_LIMITED':
       return 'Vous avez envoyé plusieurs messages rapidement. Patientez quelques instants ou poursuivez directement avec Meriem sur WhatsApp.';
+    case 'SERVICE_PAUSED':
     case 'MISSING_API_KEY':
     case 'INVALID_API_KEY':
     case 'MODEL_UNAVAILABLE':
@@ -584,6 +587,17 @@ export async function POST(request: Request) {
     uiLanguage = 'fr',
   } = parsed.data;
   const fallbackWhatsappUrl = buildFallbackWhatsappUrl(uiLanguage, currentPropertySlug);
+
+  const conciergeStatus = getConciergeServiceStatus();
+  if (!conciergeStatus.isEnabledBySchedule) {
+    const body: ChatApiResponse = {
+      ok: false,
+      code: 'SERVICE_PAUSED',
+      error: buildErrorMessages('SERVICE_PAUSED', uiLanguage),
+      fallbackWhatsappUrl,
+    };
+    return chatJson(body, 503);
+  }
 
   // Protect Gemini quota across all instances with distributed Upstash Redis (or in-memory fallback)
   const clientIp = extractClientIp(request);
