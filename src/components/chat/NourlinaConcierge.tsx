@@ -291,6 +291,10 @@ export function NourlinaConcierge() {
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [micError, setMicError] = useState<string | null>(null);
+  const [mobileViewport, setMobileViewport] = useState<{
+    height: number;
+    offsetTop: number;
+  } | null>(null);
 
   const canRecordAudio = useSyncExternalStore(
     emptySubscribe,
@@ -372,6 +376,35 @@ export function NourlinaConcierge() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen]);
 
+  // Keep mobile full-screen drawer aligned above the virtual keyboard
+  useEffect(() => {
+    if (!isOpen || typeof window === 'undefined') return;
+    const vv = window.visualViewport;
+    if (!vv) return;
+
+    const syncViewport = () => {
+      if (window.innerWidth >= 640) {
+        setMobileViewport(null);
+        return;
+      }
+      setMobileViewport({
+        height: Math.round(vv.height),
+        offsetTop: Math.round(vv.offsetTop),
+      });
+    };
+
+    syncViewport();
+    vv.addEventListener('resize', syncViewport);
+    vv.addEventListener('scroll', syncViewport);
+    window.addEventListener('resize', syncViewport);
+    return () => {
+      vv.removeEventListener('resize', syncViewport);
+      vv.removeEventListener('scroll', syncViewport);
+      window.removeEventListener('resize', syncViewport);
+      setMobileViewport(null);
+    };
+  }, [isOpen]);
+
   const dismissCurrentTeaser = useCallback(() => {
     if (routeInfo.propertySlug) {
       setDismissedTeasers((prev) => ({ ...prev, [routeInfo.propertySlug!]: true }));
@@ -430,9 +463,23 @@ export function NourlinaConcierge() {
 
   const openPanel = useCallback(() => {
     setIsOpen(true);
-    window.setTimeout(() => {
-      inputRef.current?.focus();
-    }, 80);
+    // Avoid popping the mobile virtual keyboard before the user reads welcome options
+    if (typeof window !== 'undefined' && window.innerWidth >= 640) {
+      window.setTimeout(() => {
+        inputRef.current?.focus();
+      }, 80);
+    }
+  }, []);
+
+  const resetComposerHeight = useCallback(() => {
+    if (inputRef.current) {
+      inputRef.current.style.height = 'auto';
+    }
+  }, []);
+
+  const syncComposerHeight = useCallback((el: HTMLTextAreaElement) => {
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
   }, []);
 
   const resetConversation = useCallback(() => {
@@ -440,8 +487,9 @@ export function NourlinaConcierge() {
     setMessages([]);
     setDetectedLanguage(null);
     setInputValue('');
+    resetComposerHeight();
     setMicError(null);
-  }, [cancelVoiceRecording]);
+  }, [cancelVoiceRecording, resetComposerHeight]);
 
   const sendMessage = useCallback(
     async (rawText: string, audioPayload?: AudioInputPayload) => {
@@ -475,6 +523,7 @@ export function NourlinaConcierge() {
       setMessages((prev) => [...prev, userMsg]);
       if (!isVoiceTurn) {
         setInputValue('');
+        resetComposerHeight();
       }
       setIsSending(true);
 
@@ -572,6 +621,7 @@ export function NourlinaConcierge() {
       isSending,
       messages,
       pathname,
+      resetComposerHeight,
       routeInfo.propertySlug,
       siteLanguage,
       strings.micRecordingLabel,
@@ -671,7 +721,13 @@ export function NourlinaConcierge() {
   };
 
   const handleTextareaKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    // On desktop Enter submits; on touch mobile screens let Return insert a newline cleanly
+    if (
+      e.key === 'Enter' &&
+      !e.shiftKey &&
+      typeof window !== 'undefined' &&
+      window.innerWidth >= 640
+    ) {
       e.preventDefault();
       void sendMessage(inputValue);
     }
@@ -682,12 +738,12 @@ export function NourlinaConcierge() {
   }
 
   return (
-    <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 flex flex-col items-end pointer-events-none">
+    <div className="fixed bottom-3.5 right-3.5 sm:bottom-5 sm:right-5 z-50 flex flex-col items-end pointer-events-none">
       {/* Contextual Teaser Bubble on Property Detail Pages */}
       {!isOpen && teaserVisible && (
         <div
           role="status"
-          className="pointer-events-auto mb-3 max-w-[270px] bg-white border border-[#E6E0D6] rounded-[2px] p-3 shadow-[0_8px_28px_-6px_rgba(20,20,20,0.14)] flex items-start gap-2.5"
+          className="pointer-events-auto mb-2.5 max-w-[260px] bg-white border border-[#E6E0D6] rounded-[2px] p-2.5 shadow-[0_8px_28px_-6px_rgba(20,20,20,0.14)] flex items-start gap-2.5"
         >
           <button
             type="button"
@@ -707,22 +763,22 @@ export function NourlinaConcierge() {
         </div>
       )}
 
-      {/* Floating Launcher Button (Closed State) */}
+      {/* Compact Floating Launcher Button (Closed State) */}
       {!isOpen && (
         <button
           type="button"
           onClick={openPanel}
           aria-label="Ouvrir Nourlina Concierge"
           aria-expanded={false}
-          className="pointer-events-auto h-12 px-4 sm:px-5 bg-[#141414] hover:bg-[#1A1918] active:scale-[0.98] text-white border border-[#C5A880]/60 hover:border-[#C5A880] rounded-[2px] shadow-[0_10px_30px_-8px_rgba(20,20,20,0.38)] transition-[background-color,border-color,transform] duration-200 flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A65E44] focus-visible:ring-offset-2"
+          className="pointer-events-auto h-9 sm:h-10 px-2.5 sm:px-3.5 bg-[#141414]/95 hover:bg-[#1A1918] active:scale-[0.98] text-white border border-[#C5A880]/60 hover:border-[#C5A880] rounded-[2px] shadow-[0_8px_22px_-6px_rgba(20,20,20,0.38)] backdrop-blur-sm transition-[background-color,border-color,transform] duration-200 flex items-center gap-1.5 sm:gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A65E44] focus-visible:ring-offset-2"
         >
-          <span className="w-6 h-6 rounded-[1px] border border-[#C5A880]/70 bg-[#1A1918] flex items-center justify-center font-serif text-sm font-semibold text-[#C5A880] leading-none">
+          <span className="w-5 h-5 rounded-[1px] border border-[#C5A880]/70 bg-[#1A1918] flex items-center justify-center font-serif text-xs font-semibold text-[#C5A880] leading-none shrink-0">
             N
           </span>
-          <span className="text-[11px] uppercase tracking-[0.2em] font-semibold">
+          <span className="text-[10px] uppercase tracking-[0.15em] font-semibold">
             {strings.launcherLabel}
           </span>
-          <MessageSquareText className="w-4 h-4 text-[#C5A880]" />
+          <MessageSquareText className="w-3.5 h-3.5 text-[#C5A880] shrink-0" />
         </button>
       )}
 
@@ -732,10 +788,15 @@ export function NourlinaConcierge() {
           role="dialog"
           aria-modal="false"
           aria-label={strings.title}
-          className="pointer-events-auto fixed inset-0 sm:inset-auto sm:bottom-6 sm:right-6 w-full h-[100dvh] sm:w-[416px] sm:h-[min(640px,calc(100vh-48px))] bg-[#FAF8F5] border-0 sm:border sm:border-[#E6E0D6] sm:rounded-[2px] shadow-[0_20px_50px_-12px_rgba(20,20,20,0.28)] flex flex-col overflow-hidden"
+          style={
+            mobileViewport
+              ? { height: `${mobileViewport.height}px`, top: `${mobileViewport.offsetTop}px` }
+              : undefined
+          }
+          className="pointer-events-auto fixed inset-x-0 top-0 sm:inset-auto sm:bottom-5 sm:right-5 w-full h-[100dvh] sm:w-[416px] sm:h-[min(640px,calc(100vh-48px))] bg-[#FAF8F5] border-0 sm:border sm:border-[#E6E0D6] sm:rounded-[2px] shadow-[0_20px_50px_-12px_rgba(20,20,20,0.28)] flex flex-col overflow-hidden"
         >
           {/* Editorial Obsidian Header */}
-          <header className="bg-[#141414] text-white px-4 py-3.5 border-b border-[#C5A880]/40 flex items-center justify-between gap-3 shrink-0">
+          <header className="bg-[#141414] text-white px-4 py-3 sm:py-3.5 border-b border-[#C5A880]/40 flex items-center justify-between gap-3 shrink-0">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-8 h-8 rounded-[1px] border border-[#C5A880]/70 bg-[#1A1918] flex items-center justify-center font-serif text-base font-semibold text-[#C5A880] shrink-0">
                 N
@@ -757,9 +818,9 @@ export function NourlinaConcierge() {
                   onClick={resetConversation}
                   title={strings.resetLabel}
                   aria-label={strings.resetLabel}
-                  className="w-8 h-8 rounded-[1px] border border-white/15 hover:border-[#C5A880] text-white/75 hover:text-white flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A65E44]"
+                  className="w-10 h-10 sm:w-8 sm:h-8 rounded-[1px] border border-white/15 hover:border-[#C5A880] text-white/75 hover:text-white flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A65E44]"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
+                  <RotateCcw className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                 </button>
               )}
               <button
@@ -769,7 +830,7 @@ export function NourlinaConcierge() {
                   setIsOpen(false);
                 }}
                 aria-label={strings.closeLabel}
-                className="w-8 h-8 rounded-[1px] border border-white/15 hover:border-[#C5A880] text-white/80 hover:text-white flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A65E44]"
+                className="w-10 h-10 sm:w-8 sm:h-8 rounded-[1px] border border-white/15 hover:border-[#C5A880] text-white/80 hover:text-white flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A65E44]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -788,20 +849,20 @@ export function NourlinaConcierge() {
           <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
             {/* Initial Concierge Welcome Card */}
             <div className="bg-white border border-[#E6E0D6] rounded-[2px] p-4 space-y-3">
-              <p className="text-[13px] text-[#1A1918] leading-relaxed">
+              <p className="text-[13.5px] sm:text-[13px] text-[#1A1918] leading-relaxed">
                 {strings.welcome}
               </p>
 
               {/* Contextual Quick Pills (always accessible on fresh session) */}
               {messages.length === 0 && (
-                <div className="flex flex-wrap gap-1.5 pt-1">
+                <div className="flex flex-wrap gap-2 sm:gap-1.5 pt-1">
                   {pills.map((pill) => (
                     <button
                       key={pill.id}
                       type="button"
                       disabled={isSending}
                       onClick={() => void sendMessage(pill.prompt)}
-                      className="text-left px-2.5 py-1.5 bg-[#FAF8F5] hover:bg-[#A65E44] hover:text-white border border-[#E6E0D6] hover:border-[#A65E44] rounded-[2px] text-[11px] font-medium text-[#1A1918] transition-colors active:scale-[0.98] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A65E44]"
+                      className="text-left px-3 py-2 sm:px-2.5 sm:py-1.5 bg-[#FAF8F5] hover:bg-[#A65E44] hover:text-white border border-[#E6E0D6] hover:border-[#A65E44] rounded-[2px] text-[12px] sm:text-[11px] font-medium text-[#1A1918] transition-colors active:scale-[0.98] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A65E44]"
                     >
                       {pill.label}
                     </button>
@@ -881,14 +942,14 @@ export function NourlinaConcierge() {
 
                   {/* Dynamic Follow-Up Quick-Reply Pills */}
                   {followUpPills.length > 0 && (
-                    <div className="w-full flex flex-wrap gap-1.5 pt-0.5">
+                    <div className="w-full flex flex-wrap gap-2 sm:gap-1.5 pt-0.5">
                       {followUpPills.map((pill) => (
                         <button
                           key={`${msg.id}-${pill.id}`}
                           type="button"
                           disabled={isSending || isRecording}
                           onClick={() => void sendMessage(pill.prompt)}
-                          className="text-left px-2.5 py-1.5 bg-white hover:bg-[#A65E44] hover:text-white border border-[#E6E0D6] hover:border-[#A65E44] rounded-[2px] text-[11px] font-medium text-[#1A1918] transition-colors active:scale-[0.98] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A65E44]"
+                          className="text-left px-3 py-2 sm:px-2.5 sm:py-1.5 bg-white hover:bg-[#A65E44] hover:text-white border border-[#E6E0D6] hover:border-[#A65E44] rounded-[2px] text-[12px] sm:text-[11px] font-medium text-[#1A1918] transition-colors active:scale-[0.98] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A65E44]"
                         >
                           {pill.label}
                         </button>
@@ -928,7 +989,7 @@ export function NourlinaConcierge() {
           {/* Input Composer */}
           <form
             onSubmit={handleFormSubmit}
-            className="p-3 bg-white border-t border-[#E6E0D6] shrink-0"
+            className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-white border-t border-[#E6E0D6] shrink-0"
           >
             {micError && (
               <div className="mb-2 px-2.5 py-1.5 bg-[#FAF8F5] border border-[#E6E0D6] rounded-[2px] flex items-center justify-between gap-2 text-[11px] text-[#A65E44]">
@@ -981,14 +1042,27 @@ export function NourlinaConcierge() {
                 <textarea
                   ref={inputRef}
                   rows={1}
+                  dir="auto"
+                  autoCapitalize="sentences"
+                  autoCorrect="on"
+                  spellCheck
+                  enterKeyHint="enter"
                   value={inputValue}
-                  onChange={(e) => setInputValue(e.target.value)}
+                  onChange={(e) => {
+                    setInputValue(e.target.value);
+                    syncComposerHeight(e.target);
+                  }}
+                  onFocus={() => {
+                    window.setTimeout(() => {
+                      scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+                    }, 120);
+                  }}
                   onKeyDown={handleTextareaKeyDown}
                   maxLength={1500}
                   placeholder={strings.placeholder}
                   aria-label={strings.placeholder}
                   disabled={isSending}
-                  className="flex-1 resize-none min-h-[42px] max-h-24 px-3 py-2.5 bg-[#FAF8F5] border border-[#E6E0D6] focus:border-[#A65E44] rounded-[2px] text-xs leading-[1.4] text-[#1A1918] placeholder:text-[#6E6A63]/80 placeholder:truncate focus:outline-none focus-visible:ring-1 focus-visible:ring-[#A65E44] disabled:opacity-60"
+                  className="flex-1 resize-none min-h-[44px] max-h-[120px] px-3 py-2.5 bg-[#FAF8F5] border border-[#E6E0D6] focus:border-[#A65E44] rounded-[2px] text-[16px] sm:text-[13px] leading-[1.4] text-[#1A1918] placeholder:text-[#6E6A63]/80 placeholder:truncate focus:outline-none focus-visible:ring-1 focus-visible:ring-[#A65E44] disabled:opacity-60"
                 />
                 {canRecordAudio && (
                   <button
@@ -997,7 +1071,7 @@ export function NourlinaConcierge() {
                     disabled={isSending}
                     aria-label={strings.micStartLabel}
                     title={strings.micStartLabel}
-                    className="w-[42px] h-[42px] shrink-0 bg-[#FAF8F5] hover:bg-[#141414] text-[#1A1918] hover:text-[#C5A880] border border-[#E6E0D6] hover:border-[#141414] disabled:opacity-50 active:scale-[0.98] rounded-[2px] transition-[background-color,color,border-color,transform] duration-200 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A65E44]"
+                    className="w-[44px] h-[44px] sm:w-[42px] sm:h-[42px] shrink-0 bg-[#FAF8F5] hover:bg-[#141414] text-[#1A1918] hover:text-[#C5A880] border border-[#E6E0D6] hover:border-[#141414] disabled:opacity-50 active:scale-[0.98] rounded-[2px] transition-[background-color,color,border-color,transform] duration-200 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A65E44]"
                   >
                     <Mic className="w-4 h-4" />
                   </button>
@@ -1006,7 +1080,7 @@ export function NourlinaConcierge() {
                   type="submit"
                   disabled={isSending || inputValue.trim().length === 0}
                   aria-label={strings.sendLabel}
-                  className="w-[44px] h-[42px] shrink-0 bg-[#A65E44] hover:bg-[#8C4D36] disabled:bg-[#E6E0D6] disabled:text-[#6E6A63] active:scale-[0.98] text-white rounded-[2px] transition-[background-color,transform] duration-200 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1918]"
+                  className="w-[46px] h-[44px] sm:w-[44px] sm:h-[42px] shrink-0 bg-[#A65E44] hover:bg-[#8C4D36] disabled:bg-[#E6E0D6] disabled:text-[#6E6A63] active:scale-[0.98] text-white rounded-[2px] transition-[background-color,transform] duration-200 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1918]"
                 >
                   {isSending ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
