@@ -74,11 +74,11 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: "https",
-        hostname: "nourlina-immobilier.com",
+        hostname: "nourlina-immobilier.ma",
       },
       {
-        protocol: "http",
-        hostname: "nourlina-immobilier.com",
+        protocol: "https",
+        hostname: "www.nourlina-immobilier.ma",
       },
     ],
   },

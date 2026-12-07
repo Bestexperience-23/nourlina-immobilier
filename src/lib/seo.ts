@@ -1,5 +1,5 @@
 export const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL || 'https://nourlina-immobilier.com'
+  process.env.NEXT_PUBLIC_SITE_URL || 'https://nourlina-immobilier.ma'
 ).replace(/\/$/, '');
 
 export const isPreviewDeployment = process.env.VERCEL_ENV === 'preview';

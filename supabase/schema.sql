@@ -119,3 +119,10 @@ CREATE POLICY "Authenticated upload property images"
   FOR INSERT
   TO authenticated
   WITH CHECK (bucket_id = 'property-images');
+
+-- 4. Table-level privileges required alongside RLS for anon & authenticated roles
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT INSERT ON public.seller_leads TO anon, authenticated;
+GRANT SELECT, UPDATE, DELETE ON public.seller_leads TO authenticated;
+GRANT SELECT ON public.properties TO anon, authenticated;
+GRANT ALL ON public.properties TO authenticated;

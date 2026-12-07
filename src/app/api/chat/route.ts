@@ -468,8 +468,8 @@ function isAllowedRequestOrigin(request: Request): boolean {
   }
 
   const trustedHosts = new Set<string>([
-    'nourlina-immobilier.com',
-    'www.nourlina-immobilier.com',
+    'nourlina-immobilier.ma',
+    'www.nourlina-immobilier.ma',
   ]);
 
   const forwardedHost = request.headers
