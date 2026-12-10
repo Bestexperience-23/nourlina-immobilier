@@ -81,6 +81,31 @@ function buildPublicShareUrl(slug: string): string {
   return `${baseUrl}/biens/${slug}`;
 }
 
+function buildPropertyDbFields(source: Property | PropertyFormSubmission, statusOverride?: PropertyStatus) {
+  return {
+    status: statusOverride ?? source.status,
+    transaction_type: source.transaction_type,
+    property_type: source.property_type,
+    title_fr: source.title_fr,
+    title_en: source.title_en,
+    description_fr: source.description_fr,
+    description_en: source.description_en,
+    neighborhood: source.neighborhood,
+    price_mad: source.price_mad,
+    area_sqm: source.area_sqm,
+    bedrooms: source.bedrooms,
+    bathrooms: source.bathrooms,
+    has_titre_foncier: source.has_titre_foncier,
+    rental_yield_estimate: source.rental_yield_estimate ?? null,
+    features: source.features,
+    cover_image: source.cover_image,
+    gallery_images: source.gallery_images,
+    seo_alt_fr: source.seo_alt_fr,
+    seo_alt_en: source.seo_alt_en,
+    is_featured: source.is_featured,
+  };
+}
+
 export function AdminDashboardClient({
   baselineProperties,
   serviceStatus,
@@ -251,10 +276,27 @@ export function AdminDashboardClient({
   const availableCount = catalogItems.filter((item) => item.property.status === 'available').length;
   const unavailableCount = catalogItems.length - availableCount;
   const suggestedRefCode = useMemo(() => computeNextRefCode(catalogItems), [catalogItems]);
+  const existingRefs = useMemo(
+    () => catalogItems.map((item) => item.property.ref_code),
+    [catalogItems]
+  );
   const existingSlugs = useMemo(
     () => catalogItems.map((item) => item.property.slug),
     [catalogItems]
   );
+
+  useEffect(() => {
+    if (!editorOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !savingProperty) {
+        setEditorOpen(false);
+        setEditingItem(null);
+        setPropertyError(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [editorOpen, savingProperty]);
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -288,32 +330,12 @@ export function AdminDashboardClient({
   const handleFormSubmit = async (payload: PropertyFormSubmission) => {
     setSavingProperty(true);
     setPropertyError(null);
+    const mutableFields = buildPropertyDbFields(payload);
 
     if (editingItem?.hasRemoteOverride) {
       const { error } = await supabase
         .from('properties')
-        .update({
-          status: payload.status,
-          transaction_type: payload.transaction_type,
-          property_type: payload.property_type,
-          title_fr: payload.title_fr,
-          title_en: payload.title_en,
-          description_fr: payload.description_fr,
-          description_en: payload.description_en,
-          neighborhood: payload.neighborhood,
-          price_mad: payload.price_mad,
-          area_sqm: payload.area_sqm,
-          bedrooms: payload.bedrooms,
-          bathrooms: payload.bathrooms,
-          has_titre_foncier: payload.has_titre_foncier,
-          rental_yield_estimate: payload.rental_yield_estimate,
-          features: payload.features,
-          cover_image: payload.cover_image,
-          gallery_images: payload.gallery_images,
-          seo_alt_fr: payload.seo_alt_fr,
-          seo_alt_en: payload.seo_alt_en,
-          is_featured: payload.is_featured,
-        })
+        .update(mutableFields)
         .eq('id', editingItem.property.id);
 
       setSavingProperty(false);
@@ -321,31 +343,28 @@ export function AdminDashboardClient({
         setPropertyError(`Mise à jour échouée : ${error.message}`);
         return;
       }
+    } else if (editingItem) {
+      const { error } = await supabase.from('properties').upsert(
+        {
+          ref_code: payload.ref_code,
+          slug: payload.slug,
+          agent_name: payload.agent_name,
+          ...mutableFields,
+        },
+        { onConflict: 'ref_code' }
+      );
+
+      setSavingProperty(false);
+      if (error) {
+        setPropertyError(`Enregistrement échoué : ${error.message}`);
+        return;
+      }
     } else {
       const { error } = await supabase.from('properties').insert({
         ref_code: payload.ref_code,
         slug: payload.slug,
-        status: payload.status,
-        transaction_type: payload.transaction_type,
-        property_type: payload.property_type,
-        title_fr: payload.title_fr,
-        title_en: payload.title_en,
-        description_fr: payload.description_fr,
-        description_en: payload.description_en,
-        neighborhood: payload.neighborhood,
-        price_mad: payload.price_mad,
-        area_sqm: payload.area_sqm,
-        bedrooms: payload.bedrooms,
-        bathrooms: payload.bathrooms,
-        has_titre_foncier: payload.has_titre_foncier,
-        rental_yield_estimate: payload.rental_yield_estimate,
-        features: payload.features,
-        cover_image: payload.cover_image,
-        gallery_images: payload.gallery_images,
-        seo_alt_fr: payload.seo_alt_fr,
-        seo_alt_en: payload.seo_alt_en,
-        is_featured: payload.is_featured,
         agent_name: payload.agent_name,
+        ...mutableFields,
       });
 
       setSavingProperty(false);
@@ -381,31 +400,15 @@ export function AdminDashboardClient({
       }
     } else {
       const p = item.property;
-      const { error } = await supabase.from('properties').insert({
-        ref_code: p.ref_code,
-        slug: p.slug,
-        status: nextStatus,
-        transaction_type: p.transaction_type,
-        property_type: p.property_type,
-        title_fr: p.title_fr,
-        title_en: p.title_en,
-        description_fr: p.description_fr,
-        description_en: p.description_en,
-        neighborhood: p.neighborhood,
-        price_mad: p.price_mad,
-        area_sqm: p.area_sqm,
-        bedrooms: p.bedrooms,
-        bathrooms: p.bathrooms,
-        has_titre_foncier: p.has_titre_foncier,
-        rental_yield_estimate: p.rental_yield_estimate ?? null,
-        features: p.features,
-        cover_image: p.cover_image,
-        gallery_images: p.gallery_images,
-        seo_alt_fr: p.seo_alt_fr,
-        seo_alt_en: p.seo_alt_en,
-        is_featured: p.is_featured,
-        agent_name: p.agent_name || 'Meriem',
-      });
+      const { error } = await supabase.from('properties').upsert(
+        {
+          ref_code: p.ref_code,
+          slug: p.slug,
+          agent_name: p.agent_name || 'Meriem',
+          ...buildPropertyDbFields(p, nextStatus),
+        },
+        { onConflict: 'ref_code' }
+      );
 
       if (error) {
         setSchemaNotice(`Changement de statut impossible : ${error.message}`);
@@ -617,26 +620,43 @@ export function AdminDashboardClient({
         </div>
       </div>
 
-      {/* Create / Edit Property Drawer */}
+      {/* Create / Edit Property Modal */}
       {editorOpen && (
-        <PropertyFormPanel
-          key={editingItem?.property.ref_code || 'new-property'}
-          supabase={supabase}
-          initialProperty={editingItem?.property ?? null}
-          isBaselineOverride={Boolean(
-            editingItem?.isBaseline && !editingItem?.hasRemoteOverride
-          )}
-          suggestedRefCode={suggestedRefCode}
-          existingSlugs={existingSlugs}
-          saving={savingProperty}
-          errorMessage={propertyError}
-          onCancel={() => {
-            setEditorOpen(false);
-            setEditingItem(null);
-            setPropertyError(null);
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={editingItem ? `Modifier ${editingItem.property.ref_code}` : 'Ajouter un bien'}
+          className="fixed inset-0 z-50 bg-[#141414]/65 backdrop-blur-xs overflow-y-auto p-3 sm:p-6 md:p-10"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !savingProperty) {
+              setEditorOpen(false);
+              setEditingItem(null);
+              setPropertyError(null);
+            }
           }}
-          onSubmit={handleFormSubmit}
-        />
+        >
+          <div className="max-w-4xl mx-auto my-2 sm:my-6">
+            <PropertyFormPanel
+              key={editingItem?.property.ref_code || 'new-property'}
+              supabase={supabase}
+              initialProperty={editingItem?.property ?? null}
+              isBaselineOverride={Boolean(
+                editingItem?.isBaseline && !editingItem?.hasRemoteOverride
+              )}
+              suggestedRefCode={suggestedRefCode}
+              existingRefs={existingRefs}
+              existingSlugs={existingSlugs}
+              saving={savingProperty}
+              errorMessage={propertyError}
+              onCancel={() => {
+                setEditorOpen(false);
+                setEditingItem(null);
+                setPropertyError(null);
+              }}
+              onSubmit={handleFormSubmit}
+            />
+          </div>
+        </div>
       )}
 
       {/* Search & Status Filters */}

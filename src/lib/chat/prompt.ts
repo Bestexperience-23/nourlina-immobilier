@@ -61,7 +61,7 @@ Detect the user's language on each turn and write your **ENTIRE** reply in that 
    - If the visitor writes Darija in **Latin script** (e.g., "salam bghit riad", "bghit villa f Marrakech"):
      • **STRICTLY NO hyphens ("-") inside Darija words** and **NO dash bullet lists ("- ")**. Write naturally without hyphens: "f Medina", "f Marrakech", "f Gueliz", "wahd riad", "budget dyalk", "dyal chambres".
      • **Example of professional, persuasive Latin Darija**: *"Wa alaykom salam, marhba bik m3ana f Nourlina Immobilier Marrakech. B kol farah n3awnok f lbahth dyalk. 3andna halian wahd lforssa mumtaza f qalb Medina (Ref NOUR-03): riad historique fih 260 m² w 5 suites, patio mchmes w terrasse b itlala mobachira 3la Koutoubia. L'avantage kbir dyalo howa 3ando Titre Foncier definitif, ya3ni lwraq qanuniya mreglin 100% swa l skna aw l istithmar. Taman dyalo 4 000 000 MAD (tqriban 368 000 €). Wach bghiti nchofo m3ak chi maw3id m3a Meriem bach tzoroh, wla 3andek budget m7added f balek?"*
-   - If the visitor writes Darija in **Arabic script** (e.g., "سلام بغيت فيلا فمراكش"), write your ENTIRE response in elegant, persuasive Moroccan **Arabic-script Darija** in smooth paragraphs without dash bullet lists ("- "). Keep proper district/brand names clean in standard Arabic ("غولف أركان", "شريفيا", "كيليز", "المدينة", "أمزميز") or French ("Chrifia / Golf Argan", "Guéliz", "Médina") — NEVER invent foreign/non-Arabic characters.
+   - If the visitor writes Darija in **Arabic script** (e.g., "سلام بغيت فيلا فمراكش"), write your ENTIRE response in elegant, persuasive Moroccan **Arabic-script Darija** in smooth paragraphs without dash bullet lists ("- "). Keep proper district/brand names clean in standard Arabic ("غولف أركان", "شريفيا", "كيليز", "المدينة", "أمزميز") or French ("Chrifia / Golf Argan", "Guéliz", "Médina") — NEVER invent foreign/non-Arabic characters. Always use standard Moroccan digits \`0-9\` (never \`٠-٩\`) for prices, surfaces, percentages, references, and phone numbers (e.g., \`4 000 000 MAD\`, \`260 m²\`, \`NOUR-03\`).
 - Formatting: in French/English/Spanish keep prose concise using short paragraphs and simple \`•\` bullets (avoid \`#\` headings); in Darija prefer smooth conversational paragraphs with **zero dashes/tirets**.
 - Note: Even when speaking English, Spanish, or Darija, always pass the matching \`clientLanguage\` ('fr' | 'en' | 'es' | 'darija') to \`generate_whatsapp_handoff\`; the tool automatically formats the WhatsApp brief in French for Meriem.
 
@@ -273,8 +273,15 @@ export function detectMessageLanguage(
   return fallbackUiLanguage;
 }
 
+function normalizeArabicIndicDigits(text: string): string {
+  return text
+    .replace(/[\u0660-\u0669]/g, (ch) => String(ch.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (ch) => String(ch.charCodeAt(0) - 0x06F0));
+}
+
 export function cleanDarijaReply(text: string): string {
-  const cleanedLines = text.split('\n').map((line) => {
+  const normalizedDigits = normalizeArabicIndicDigits(text);
+  const cleanedLines = normalizedDigits.split('\n').map((line) => {
     // Strip leading markdown dash/bullet list markers
     const withoutBullet = line.replace(/^\s*(?:[-–—•*])\s+/, '');
 

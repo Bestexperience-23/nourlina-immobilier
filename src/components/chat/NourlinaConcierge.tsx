@@ -102,28 +102,72 @@ function containsArabicScript(text: string): boolean {
   return /[\u0600-\u06FF]/.test(text);
 }
 
-function renderInlineSegments(text: string): React.ReactNode {
+const LTR_BIDI_TOKEN_REGEX =
+  /(?:NOUR-\d+\b|\+\d(?:[\d\u0660-\u0669]|[\s\u00A0\u202F.-](?=\d|[\u0660-\u0669]))+\d|[+-]?(?:\d|[\u0660-\u0669])+(?:(?:[\s\u00A0\u202F.,/\-\u2013\u2014]|%?\s*[-–—/]\s*)(?=\d|[\u0660-\u0669])(?:\d|[\u0660-\u0669])+)*(?:\s*(?:%|m²|€|\$|(?:MAD|EUR|DH|m2)\b))?)/gi;
+
+function isolateLtrNumbersInRtlText(text: string, keyPrefix: string): React.ReactNode {
+  const matches = Array.from(text.matchAll(LTR_BIDI_TOKEN_REGEX));
+  if (matches.length === 0) {
+    return text;
+  }
+
+  const nodes: React.ReactNode[] = [];
+  let cursor = 0;
+
+  matches.forEach((match, idx) => {
+    const start = match.index ?? 0;
+    const token = match[0];
+    if (start > cursor) {
+      nodes.push(text.slice(cursor, start));
+    }
+    nodes.push(
+      <bdi
+        key={`${keyPrefix}-bdi-${idx}`}
+        dir="ltr"
+        className="tabular-nums whitespace-nowrap"
+        style={{ unicodeBidi: 'isolate', direction: 'ltr' }}
+      >
+        {token}
+      </bdi>
+    );
+    cursor = start + token.length;
+  });
+
+  if (cursor < text.length) {
+    nodes.push(text.slice(cursor));
+  }
+
+  return nodes;
+}
+
+function renderInlineSegments(text: string, isRtl = false): React.ReactNode {
   const segments = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
   return segments.map((seg, segIdx) => {
     if (seg.startsWith('**') && seg.endsWith('**') && seg.length > 4) {
+      const inner = seg.slice(2, -2);
       return (
         <strong key={segIdx} className="font-semibold">
-          {seg.slice(2, -2)}
+          {isRtl ? isolateLtrNumbersInRtlText(inner, `strong-${segIdx}`) : inner}
         </strong>
       );
     }
     if (seg.startsWith('*') && seg.endsWith('*') && seg.length > 2) {
+      const inner = seg.slice(1, -1);
       return (
         <em key={segIdx} className="italic opacity-85">
-          {seg.slice(1, -1)}
+          {isRtl ? isolateLtrNumbersInRtlText(inner, `em-${segIdx}`) : inner}
         </em>
       );
     }
-    return <React.Fragment key={segIdx}>{seg}</React.Fragment>;
+    return (
+      <React.Fragment key={segIdx}>
+        {isRtl ? isolateLtrNumbersInRtlText(seg, `txt-${segIdx}`) : seg}
+      </React.Fragment>
+    );
   });
 }
 
-function renderFormattedText(content: string): React.ReactNode {
+function renderFormattedText(content: string, isRtl = false): React.ReactNode {
   const lines = content.split('\n');
   return (
     <div className="space-y-1">
@@ -137,7 +181,7 @@ function renderFormattedText(content: string): React.ReactNode {
           const cleanHeading = trimmed.replace(/^#{1,4}\s+/, '').replace(/\*\*/g, '');
           return (
             <p key={lineIdx} className="font-semibold pt-1">
-              {cleanHeading}
+              {isRtl ? isolateLtrNumbersInRtlText(cleanHeading, `h-${lineIdx}`) : cleanHeading}
             </p>
           );
         }
@@ -149,12 +193,12 @@ function renderFormattedText(content: string): React.ReactNode {
               <span className="text-[#A65E44] shrink-0" aria-hidden="true">
                 •
               </span>
-              <span>{renderInlineSegments(cleanBullet)}</span>
+              <span>{renderInlineSegments(cleanBullet, isRtl)}</span>
             </div>
           );
         }
 
-        return <p key={lineIdx}>{renderInlineSegments(rawLine)}</p>;
+        return <p key={lineIdx}>{renderInlineSegments(rawLine, isRtl)}</p>;
       })}
     </div>
   );
@@ -906,10 +950,10 @@ export function NourlinaConcierge({
                     {isUser && msg.isVoice ? (
                       <div className="flex items-start gap-2">
                         <Mic className="w-3.5 h-3.5 text-[#C5A880] shrink-0 mt-1" aria-hidden="true" />
-                        <div className="min-w-0 flex-1">{renderFormattedText(msg.content)}</div>
+                        <div className="min-w-0 flex-1">{renderFormattedText(msg.content, isRtl)}</div>
                       </div>
                     ) : (
-                      renderFormattedText(msg.content)
+                      renderFormattedText(msg.content, isRtl)
                     )}
                   </div>
 

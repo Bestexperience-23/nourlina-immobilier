@@ -86,6 +86,35 @@ CREATE TABLE IF NOT EXISTS public.properties (
 
 ALTER TABLE public.properties ENABLE ROW LEVEL SECURITY;
 
+-- Migrate pre-existing properties tables safely if created before this schema
+ALTER TABLE public.properties
+  ADD COLUMN IF NOT EXISTS agent_name TEXT NOT NULL DEFAULT 'Meriem';
+ALTER TABLE public.properties
+  ADD COLUMN IF NOT EXISTS seo_alt_fr TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.properties
+  ADD COLUMN IF NOT EXISTS seo_alt_en TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.properties
+  ADD COLUMN IF NOT EXISTS transaction_type TEXT NOT NULL DEFAULT 'buy';
+ALTER TABLE public.properties
+  ADD COLUMN IF NOT EXISTS is_featured BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE public.properties
+  ADD COLUMN IF NOT EXISTS rental_yield_estimate NUMERIC;
+
+ALTER TABLE public.properties DROP CONSTRAINT IF EXISTS properties_status_check;
+ALTER TABLE public.properties
+  ADD CONSTRAINT properties_status_check
+  CHECK (status IN ('available', 'reserved', 'sold'));
+
+ALTER TABLE public.properties DROP CONSTRAINT IF EXISTS properties_transaction_type_check;
+ALTER TABLE public.properties
+  ADD CONSTRAINT properties_transaction_type_check
+  CHECK (transaction_type IN ('buy', 'rent', 'seasonal'));
+
+ALTER TABLE public.properties DROP CONSTRAINT IF EXISTS properties_property_type_check;
+ALTER TABLE public.properties
+  ADD CONSTRAINT properties_property_type_check
+  CHECK (property_type IN ('villa', 'riad', 'apartment', 'hotel', 'land', 'commercial'));
+
 DROP POLICY IF EXISTS "Public can view properties" ON public.properties;
 CREATE POLICY "Public can view properties"
   ON public.properties

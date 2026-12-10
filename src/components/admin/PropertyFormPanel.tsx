@@ -115,6 +115,7 @@ interface PropertyFormPanelProps {
   initialProperty: Property | null;
   isBaselineOverride: boolean;
   suggestedRefCode: string;
+  existingRefs: string[];
   existingSlugs: string[];
   saving: boolean;
   errorMessage: string | null;
@@ -127,6 +128,7 @@ export function PropertyFormPanel({
   initialProperty,
   isBaselineOverride,
   suggestedRefCode,
+  existingRefs,
   existingSlugs,
   saving,
   errorMessage,
@@ -283,6 +285,13 @@ export function PropertyFormPanel({
     );
 
     const normalizedRef = refCode.trim().toUpperCase() || suggestedRefCode;
+    if (!isEditing) {
+      const takenRefs = new Set(existingRefs.map((r) => r.trim().toUpperCase()));
+      if (takenRefs.has(normalizedRef)) {
+        setLocalError(`La référence ${normalizedRef} existe déjà. Choisissez une autre référence.`);
+        return;
+      }
+    }
     let resolvedSlug = initialProperty?.slug || slugifyText(titleFr) || `bien-${Date.now()}`;
     if (!isEditing) {
       const taken = new Set(existingSlugs.map((s) => s.toLowerCase()));
