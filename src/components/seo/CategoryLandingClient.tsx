@@ -183,7 +183,7 @@ export function CategoryLandingClient({
                       {property.area_sqm > 0 && (
                         <div className="flex items-center gap-1.5">
                           <Maximize2 className="w-3.5 h-3.5 text-[#C5A880]" />
-                          <span className="tabular-nums font-medium">{property.area_sqm.toLocaleString()} m²</span>
+                          <span className="tabular-nums font-medium">{property.area_sqm.toLocaleString('fr-FR')} m²</span>
                         </div>
                       )}
                       {property.bedrooms > 0 && (

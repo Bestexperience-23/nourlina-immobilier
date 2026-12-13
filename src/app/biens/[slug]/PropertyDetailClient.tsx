@@ -281,7 +281,7 @@ export function PropertyDetailClient({
               </span>
               <div className="flex items-center gap-1.5 font-serif text-2xl text-[#1A1918]">
                 <Maximize2 className="w-4 h-4 text-[#C5A880]" />
-                <span className="tabular-nums font-semibold">{property.area_sqm.toLocaleString()} m²</span>
+                <span className="tabular-nums font-semibold">{property.area_sqm.toLocaleString('fr-FR')} m²</span>
               </div>
             </div>
 

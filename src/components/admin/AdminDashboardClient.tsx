@@ -765,7 +765,7 @@ export function AdminDashboardClient({
                       </span>
                       <span>{prop.neighborhood}</span>
                       {prop.area_sqm > 0 && (
-                        <span className="tabular-nums">{prop.area_sqm.toLocaleString()} m²</span>
+                        <span className="tabular-nums">{prop.area_sqm.toLocaleString('fr-FR')} m²</span>
                       )}
                       {prop.bedrooms > 0 && (
                         <span className="tabular-nums">{prop.bedrooms} ch.</span>
