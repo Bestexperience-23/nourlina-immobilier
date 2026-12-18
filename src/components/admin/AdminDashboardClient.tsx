@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import type { ConciergeServiceStatus } from '@/lib/conciergeStatus';
+import { buildSocialAnnouncementPost } from '@/lib/propertyDisplay';
 import type { Property, PropertyStatus } from '@/types/database';
 import {
   PROPERTY_TYPE_LABELS,
@@ -17,7 +18,10 @@ import {
   AlertTriangle,
   Building2,
   Check,
+  Copy,
   ExternalLink,
+  EyeOff,
+  Film,
   Loader2,
   Lock,
   LogOut,
@@ -36,7 +40,7 @@ type AuthState =
   | { status: 'signed_out'; error?: string }
   | { status: 'signed_in'; email: string };
 
-type StatusFilter = 'all' | 'available' | 'unavailable';
+type StatusFilter = 'all' | 'available' | 'unavailable' | 'hidden';
 
 interface CatalogItem {
   property: Property;
@@ -57,6 +61,10 @@ const STATUS_BADGE_META: Record<PropertyStatus, { label: string; className: stri
     label: 'Vendu par Nourlina',
     className: 'bg-[#A65E44]/10 text-[#A65E44] border-[#A65E44]/30',
   },
+  hidden: {
+    label: 'Masqué (Brouillon)',
+    className: 'bg-stone-100 text-[#6E6A63] border-[#E6E0D6]',
+  },
 };
 
 function computeNextRefCode(items: CatalogItem[]): string {
@@ -73,16 +81,23 @@ function computeNextRefCode(items: CatalogItem[]): string {
   return `NOUR-${String(maxNum + 1).padStart(2, '0')}`;
 }
 
-function buildPublicShareUrl(slug: string): string {
-  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://nourlina-immobilier.ma').replace(
-    /\/+$/,
-    ''
+function isExtendedColumnSchemaError(message: string): boolean {
+  const lower = message.toLowerCase();
+  return (
+    (lower.includes('could not find') || lower.includes('does not exist')) &&
+    (lower.includes('video_url') ||
+      lower.includes('badge_label') ||
+      lower.includes('hide_price') ||
+      lower.includes('hide_neighborhood'))
   );
-  return `${baseUrl}/biens/${slug}`;
 }
 
-function buildPropertyDbFields(source: Property | PropertyFormSubmission, statusOverride?: PropertyStatus) {
-  return {
+function buildPropertyDbFields(
+  source: Property | PropertyFormSubmission,
+  statusOverride?: PropertyStatus,
+  includeExtended = true
+) {
+  const base = {
     status: statusOverride ?? source.status,
     transaction_type: source.transaction_type,
     property_type: source.property_type,
@@ -104,6 +119,20 @@ function buildPropertyDbFields(source: Property | PropertyFormSubmission, status
     seo_alt_en: source.seo_alt_en,
     is_featured: source.is_featured,
   };
+
+  if (!includeExtended) return base;
+
+  return {
+    ...base,
+    video_url: source.video_url || '',
+    badge_label: source.badge_label || '',
+    hide_price: Boolean(source.hide_price),
+    hide_neighborhood: Boolean(source.hide_neighborhood),
+  };
+}
+
+function getSiteOriginForShare(): string {
+  return (process.env.NEXT_PUBLIC_SITE_URL || 'https://nourlina-immobilier.ma').replace(/\/+$/, '');
 }
 
 export function AdminDashboardClient({
@@ -135,6 +164,7 @@ export function AdminDashboardClient({
   const [updatingStatusRef, setUpdatingStatusRef] = useState<string | null>(null);
   const [confirmDeleteRef, setConfirmDeleteRef] = useState<string | null>(null);
   const [deletingRef, setDeletingRef] = useState<string | null>(null);
+  const [copiedPostRef, setCopiedPostRef] = useState<string | null>(null);
 
   const loadProperties = useCallback(async () => {
     setLoadingData(true);
@@ -261,7 +291,10 @@ export function AdminDashboardClient({
       if (statusFilter === 'available' && property.status !== 'available') {
         return false;
       }
-      if (statusFilter === 'unavailable' && property.status === 'available') {
+      if (statusFilter === 'unavailable' && property.status !== 'reserved' && property.status !== 'sold') {
+        return false;
+      }
+      if (statusFilter === 'hidden' && property.status !== 'hidden') {
         return false;
       }
       if (!query) return true;
@@ -274,7 +307,24 @@ export function AdminDashboardClient({
   }, [catalogItems, searchQuery, statusFilter]);
 
   const availableCount = catalogItems.filter((item) => item.property.status === 'available').length;
-  const unavailableCount = catalogItems.length - availableCount;
+  const unavailableCount = catalogItems.filter(
+    (item) => item.property.status === 'reserved' || item.property.status === 'sold'
+  ).length;
+  const hiddenCount = catalogItems.filter((item) => item.property.status === 'hidden').length;
+  const publishedCount = catalogItems.length - hiddenCount;
+
+  const handleCopySocialPost = async (prop: Property) => {
+    const postText = buildSocialAnnouncementPost(prop, getSiteOriginForShare());
+    try {
+      await navigator.clipboard.writeText(postText);
+      setCopiedPostRef(prop.ref_code);
+      window.setTimeout(() => {
+        setCopiedPostRef((curr) => (curr === prop.ref_code ? null : curr));
+      }, 2200);
+    } catch {
+      setSchemaNotice('Impossible de copier automatiquement dans le presse-papiers.');
+    }
+  };
   const suggestedRefCode = useMemo(() => computeNextRefCode(catalogItems), [catalogItems]);
   const existingRefs = useMemo(
     () => catalogItems.map((item) => item.property.ref_code),
@@ -330,48 +380,59 @@ export function AdminDashboardClient({
   const handleFormSubmit = async (payload: PropertyFormSubmission) => {
     setSavingProperty(true);
     setPropertyError(null);
-    const mutableFields = buildPropertyDbFields(payload);
 
-    if (editingItem?.hasRemoteOverride) {
-      const { error } = await supabase
-        .from('properties')
-        .update(mutableFields)
-        .eq('id', editingItem.property.id);
+    const usesExtendedOptions =
+      Boolean(payload.video_url) ||
+      Boolean(payload.badge_label) ||
+      payload.hide_price ||
+      payload.hide_neighborhood;
 
-      setSavingProperty(false);
-      if (error) {
-        setPropertyError(`Mise à jour échouée : ${error.message}`);
-        return;
+    const executeWrite = async (includeExtended: boolean) => {
+      const mutableFields = buildPropertyDbFields(payload, undefined, includeExtended);
+      if (editingItem?.hasRemoteOverride) {
+        return supabase
+          .from('properties')
+          .update(mutableFields)
+          .eq('id', editingItem.property.id);
       }
-    } else if (editingItem) {
-      const { error } = await supabase.from('properties').upsert(
-        {
-          ref_code: payload.ref_code,
-          slug: payload.slug,
-          agent_name: payload.agent_name,
-          ...mutableFields,
-        },
-        { onConflict: 'ref_code' }
-      );
-
-      setSavingProperty(false);
-      if (error) {
-        setPropertyError(`Enregistrement échoué : ${error.message}`);
-        return;
+      if (editingItem) {
+        return supabase.from('properties').upsert(
+          {
+            ref_code: payload.ref_code,
+            slug: payload.slug,
+            agent_name: payload.agent_name,
+            ...mutableFields,
+          },
+          { onConflict: 'ref_code' }
+        );
       }
-    } else {
-      const { error } = await supabase.from('properties').insert({
+      return supabase.from('properties').insert({
         ref_code: payload.ref_code,
         slug: payload.slug,
         agent_name: payload.agent_name,
         ...mutableFields,
       });
+    };
 
-      setSavingProperty(false);
-      if (error) {
+    let { error } = await executeWrite(true);
+
+    if (error && isExtendedColumnSchemaError(error.message) && !usesExtendedOptions) {
+      ({ error } = await executeWrite(false));
+    }
+
+    setSavingProperty(false);
+    if (error) {
+      if (
+        isExtendedColumnSchemaError(error.message) ||
+        error.message.includes('properties_status_check')
+      ) {
+        setPropertyError(
+          'Exécutez la mise à jour SQL (supabase/schema.sql) dans Supabase -> SQL Editor pour activer vidéo, masquage, badges et statut Masqué.'
+        );
+      } else {
         setPropertyError(`Enregistrement échoué : ${error.message}`);
-        return;
       }
+      return;
     }
 
     setEditorOpen(false);
@@ -400,15 +461,21 @@ export function AdminDashboardClient({
       }
     } else {
       const p = item.property;
-      const { error } = await supabase.from('properties').upsert(
-        {
-          ref_code: p.ref_code,
-          slug: p.slug,
-          agent_name: p.agent_name || 'Meriem',
-          ...buildPropertyDbFields(p, nextStatus),
-        },
-        { onConflict: 'ref_code' }
-      );
+      const upsertStatus = async (includeExtended: boolean) =>
+        supabase.from('properties').upsert(
+          {
+            ref_code: p.ref_code,
+            slug: p.slug,
+            agent_name: p.agent_name || 'Meriem',
+            ...buildPropertyDbFields(p, nextStatus, includeExtended),
+          },
+          { onConflict: 'ref_code' }
+        );
+
+      let { error } = await upsertStatus(true);
+      if (error && isExtendedColumnSchemaError(error.message)) {
+        ({ error } = await upsertStatus(false));
+      }
 
       if (error) {
         setSchemaNotice(`Changement de statut impossible : ${error.message}`);
@@ -596,11 +663,16 @@ export function AdminDashboardClient({
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white border border-[#E6E0D6] rounded-[2px] p-5">
           <span className="text-[10px] uppercase tracking-[0.18em] text-[#6E6A63]">
-            Biens en vitrine
+            Biens en ligne
           </span>
           <p className="font-serif text-3xl font-medium text-[#1A1918] tabular-nums mt-1">
-            {catalogItems.length}
+            {publishedCount}
           </p>
+          {hiddenCount > 0 && (
+            <span className="text-[11px] text-[#6E6A63] block mt-0.5 tabular-nums">
+              + {hiddenCount} brouillon{hiddenCount > 1 ? 's' : ''} masqué{hiddenCount > 1 ? 's' : ''}
+            </span>
+          )}
         </div>
         <div className="bg-white border border-[#E6E0D6] rounded-[2px] p-5">
           <span className="text-[10px] uppercase tracking-[0.18em] text-emerald-800">
@@ -664,9 +736,10 @@ export function AdminDashboardClient({
         <div className="flex flex-wrap items-center gap-2">
           {(
             [
-              { key: 'all', label: `Toutes les annonces (${catalogItems.length})` },
+              { key: 'all', label: `Toutes (${catalogItems.length})` },
               { key: 'available', label: `Disponibles (${availableCount})` },
               { key: 'unavailable', label: `Réservées / Vendues (${unavailableCount})` },
+              { key: 'hidden', label: `Masquées (${hiddenCount})` },
             ] as const
           ).map((tab) => (
             <button
@@ -709,10 +782,10 @@ export function AdminDashboardClient({
           {filteredItems.map((item) => {
             const prop = item.property;
             const statusMeta = STATUS_BADGE_META[prop.status];
-            const shareUrl = buildPublicShareUrl(prop.slug);
             const whatsappShareUrl = `https://wa.me/?text=${encodeURIComponent(
-              `${prop.title_fr} (${prop.ref_code}) — ${prop.price_mad.toLocaleString('fr-FR')} MAD\n${shareUrl}`
+              buildSocialAnnouncementPost(prop, getSiteOriginForShare())
             )}`;
+            const isCopied = copiedPostRef === prop.ref_code;
             const isUpdatingStatus = updatingStatusRef === prop.ref_code;
             const isConfirmingDelete = confirmDeleteRef === prop.ref_code;
             const isDeleting = deletingRef === prop.ref_code;
@@ -744,6 +817,17 @@ export function AdminDashboardClient({
                       >
                         {statusMeta.label}
                       </span>
+                      {prop.badge_label && (
+                        <span className="px-2 py-0.5 text-[10px] uppercase tracking-[0.14em] font-semibold bg-[#FAF8F5] text-[#A65E44] border border-[#C5A880] rounded-[1px]">
+                          {prop.badge_label}
+                        </span>
+                      )}
+                      {prop.video_url && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] uppercase tracking-[0.14em] font-medium bg-[#FAF8F5] text-[#1A1918] border border-[#E6E0D6] rounded-[1px]">
+                          <Film className="w-3 h-3 text-[#A65E44]" />
+                          Vidéo
+                        </span>
+                      )}
                       <span className="text-[11px] text-[#6E6A63]">
                         {PROPERTY_TYPE_LABELS[prop.property_type]} •{' '}
                         {TRANSACTION_LABELS[prop.transaction_type]}
@@ -760,10 +844,24 @@ export function AdminDashboardClient({
                     </h2>
 
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#6E6A63]">
-                      <span className="font-medium text-[#1A1918] tabular-nums">
-                        {prop.price_mad.toLocaleString('fr-FR')} MAD
+                      <span className="font-medium text-[#1A1918] tabular-nums inline-flex items-center gap-1">
+                        {prop.price_mad > 0
+                          ? `${prop.price_mad.toLocaleString('fr-FR')} MAD`
+                          : 'Sur demande'}
+                        {prop.hide_price && (
+                          <span className="inline-flex items-center gap-0.5 text-[10px] text-[#A65E44]">
+                            <EyeOff className="w-3 h-3" /> masqué
+                          </span>
+                        )}
                       </span>
-                      <span>{prop.neighborhood}</span>
+                      <span className="inline-flex items-center gap-1">
+                        {prop.neighborhood}
+                        {prop.hide_neighborhood && (
+                          <span className="inline-flex items-center gap-0.5 text-[10px] text-[#A65E44]">
+                            <EyeOff className="w-3 h-3" /> masqué
+                          </span>
+                        )}
+                      </span>
                       {prop.area_sqm > 0 && (
                         <span className="tabular-nums">{prop.area_sqm.toLocaleString('fr-FR')} m²</span>
                       )}
@@ -792,6 +890,7 @@ export function AdminDashboardClient({
                     <option value="available">Disponible</option>
                     <option value="reserved">Réservé</option>
                     <option value="sold">Vendu par Nourlina</option>
+                    <option value="hidden">Masqué (Brouillon)</option>
                   </select>
 
                   <button
@@ -803,15 +902,31 @@ export function AdminDashboardClient({
                     <span>Modifier</span>
                   </button>
 
-                  <Link
-                    href={`/biens/${prop.slug}`}
-                    target="_blank"
-                    className="inline-flex items-center gap-1 px-3 py-2 bg-white hover:border-[#A65E44] border border-[#E6E0D6] text-xs text-[#1A1918] rounded-[2px] transition-colors"
-                    title="Ouvrir la fiche publique"
+                  {prop.status !== 'hidden' && (
+                    <Link
+                      href={`/biens/${prop.slug}`}
+                      target="_blank"
+                      className="inline-flex items-center gap-1 px-3 py-2 bg-white hover:border-[#A65E44] border border-[#E6E0D6] text-xs text-[#1A1918] rounded-[2px] transition-colors"
+                      title="Ouvrir la fiche publique"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5 text-[#A65E44]" />
+                      <span>Voir</span>
+                    </Link>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => void handleCopySocialPost(prop)}
+                    className="inline-flex items-center gap-1 px-3 py-2 bg-white hover:border-[#1A1918] border border-[#E6E0D6] text-xs text-[#1A1918] rounded-[2px] transition-colors cursor-pointer"
+                    title="Copier le texte prêt pour WhatsApp / Instagram"
                   >
-                    <ExternalLink className="w-3.5 h-3.5 text-[#A65E44]" />
-                    <span>Voir</span>
-                  </Link>
+                    {isCopied ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-700" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5 text-[#C5A880]" />
+                    )}
+                    <span className="hidden sm:inline">{isCopied ? 'Copié' : 'Copier post'}</span>
+                  </button>
 
                   <a
                     href={whatsappShareUrl}

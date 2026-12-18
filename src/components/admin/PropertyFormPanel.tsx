@@ -10,7 +10,22 @@ import type {
   TransactionType,
 } from '@/types/database';
 import { getMadToEurRate } from '@/lib/chat/catalog';
-import { ImagePlus, Loader2, Star, Trash2, Upload, X } from 'lucide-react';
+import { BADGE_PRESETS, parseVideoMedia } from '@/lib/propertyDisplay';
+import {
+  ArrowLeft,
+  ArrowRight,
+  EyeOff,
+  Film,
+  ImagePlus,
+  Languages,
+  Loader2,
+  Star,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
+
+const MAX_VIDEO_UPLOAD_BYTES = 25 * 1024 * 1024;
 
 export const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
   villa: 'Villa',
@@ -104,6 +119,10 @@ export interface PropertyFormSubmission {
   features: string[];
   cover_image: string;
   gallery_images: string[];
+  video_url: string;
+  badge_label: string;
+  hide_price: boolean;
+  hide_neighborhood: boolean;
   seo_alt_fr: string;
   seo_alt_en: string;
   is_featured: boolean;
@@ -180,9 +199,17 @@ export function PropertyFormPanel({
         ? [initialProperty.cover_image]
         : []
   );
+  const [videoUrl, setVideoUrl] = useState(initialProperty?.video_url || '');
+  const [badgeLabel, setBadgeLabel] = useState(initialProperty?.badge_label || '');
+  const [hidePrice, setHidePrice] = useState<boolean>(initialProperty?.hide_price ?? false);
+  const [hideNeighborhood, setHideNeighborhood] = useState<boolean>(
+    initialProperty?.hide_neighborhood ?? false
+  );
 
   const [uploadingCover, setUploadingCover] = useState(false);
   const [uploadingGallery, setUploadingGallery] = useState(false);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [translatingEn, setTranslatingEn] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
 
   const parsedPrice = Number(priceMad);
@@ -269,13 +296,125 @@ export function PropertyFormPanel({
     }
   };
 
+  const moveGalleryUrl = (index: number, delta: -1 | 1) => {
+    const targetIdx = index + delta;
+    if (targetIdx < 0 || targetIdx >= galleryUrls.length) return;
+    setGalleryUrls((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(index, 1);
+      next.splice(targetIdx, 0, moved);
+      return next;
+    });
+  };
+
+  const handleVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (file.size > MAX_VIDEO_UPLOAD_BYTES) {
+      setLocalError(
+        'Vidéo trop lourde (> 25 Mo). Compressez la vidéo ou collez un lien YouTube / Reel pour un chargement instantané.'
+      );
+      return;
+    }
+
+    setUploadingVideo(true);
+    setLocalError(null);
+    try {
+      const extMatch = file.name.toLowerCase().match(/\.(mp4|webm|mov|m4v)$/);
+      const ext = extMatch ? extMatch[1] : 'mp4';
+      const cleanName = slugifyText(file.name.replace(/\.[^.]+$/, '')) || 'video';
+      const fileName = `videos/${Date.now()}-${Math.random().toString(36).slice(2, 6)}-${cleanName}.${ext}`;
+
+      const { error } = await supabase.storage
+        .from('property-images')
+        .upload(fileName, file, {
+          contentType: file.type || 'video/mp4',
+          upsert: false,
+        });
+
+      if (error) {
+        throw new Error(`Upload vidéo échoué : ${error.message}`);
+      }
+
+      const { data } = supabase.storage.from('property-images').getPublicUrl(fileName);
+      setVideoUrl(data.publicUrl);
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : 'Erreur upload vidéo');
+    } finally {
+      setUploadingVideo(false);
+    }
+  };
+
+  const handleTranslateToEnglish = async () => {
+    if (!titleFr.trim() && !descriptionFr.trim()) {
+      setLocalError('Renseignez d’abord le titre ou la description en français avant de traduire.');
+      return;
+    }
+    setTranslatingEn(true);
+    setLocalError(null);
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (session?.access_token) {
+        headers.Authorization = `Bearer ${session.access_token}`;
+      }
+
+      const res = await fetch('/api/admin/translate', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ titleFr: titleFr.trim(), descriptionFr: descriptionFr.trim() }),
+      });
+
+      const payload = (await res.json()) as {
+        ok?: boolean;
+        titleEn?: string;
+        descriptionEn?: string;
+        error?: string;
+      };
+
+      if (!res.ok || !payload.ok) {
+        setLocalError(payload.error || 'Traduction automatique indisponible.');
+        return;
+      }
+
+      if (payload.titleEn) setTitleEn(payload.titleEn);
+      if (payload.descriptionEn) setDescriptionEn(payload.descriptionEn);
+    } catch {
+      setLocalError('Erreur réseau lors de la traduction.');
+    } finally {
+      setTranslatingEn(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setLocalError(null);
 
     const priceNum = Number(priceMad);
-    if (!titleFr.trim() || !neighborhood.trim() || !Number.isFinite(priceNum) || priceNum <= 0) {
-      setLocalError('Veuillez renseigner un titre, un secteur et un prix en MAD valide.');
+    if (
+      !titleFr.trim() ||
+      !neighborhood.trim() ||
+      (!hidePrice && (!Number.isFinite(priceNum) || priceNum <= 0))
+    ) {
+      setLocalError(
+        hidePrice
+          ? 'Veuillez renseigner un titre et un secteur.'
+          : 'Veuillez renseigner un titre, un secteur et un prix en MAD valide (ou cochez « Prix sur demande »).'
+      );
+      return;
+    }
+
+    const safePriceMad =
+      Number.isFinite(priceNum) && priceNum > 0 ? Math.round(priceNum) : 0;
+
+    const cleanVideo = videoUrl.trim();
+    if (cleanVideo && parseVideoMedia(cleanVideo).kind === 'none') {
+      setLocalError('Lien vidéo invalide (utilisez une URL https:// YouTube, Vimeo, Reel ou MP4).');
       return;
     }
 
@@ -327,7 +466,7 @@ export function PropertyFormPanel({
       description_fr: finalDescFr,
       description_en: finalDescEn,
       neighborhood: neighborhood.trim(),
-      price_mad: Math.round(priceNum),
+      price_mad: safePriceMad,
       area_sqm: Math.max(0, Math.round(Number(areaSqm) || 0)),
       bedrooms: Math.max(0, Math.round(Number(bedrooms) || 0)),
       bathrooms: Math.max(0, Math.round(Number(bathrooms) || 0)),
@@ -336,14 +475,19 @@ export function PropertyFormPanel({
       features: featuresList,
       cover_image: cleanCover,
       gallery_images: cleanGallery,
-      seo_alt_fr: `${finalTitleFr} — ${neighborhood.trim()} | Nourlina Immobilier Marrakech`,
-      seo_alt_en: `${finalTitleEn} — ${neighborhood.trim()} | Nourlina Real Estate Marrakech`,
+      video_url: cleanVideo,
+      badge_label: badgeLabel.trim(),
+      hide_price: hidePrice,
+      hide_neighborhood: hideNeighborhood,
+      seo_alt_fr: `${finalTitleFr} — ${hideNeighborhood ? 'Marrakech' : neighborhood.trim()} | Nourlina Immobilier Marrakech`,
+      seo_alt_en: `${finalTitleEn} — ${hideNeighborhood ? 'Marrakech' : neighborhood.trim()} | Nourlina Real Estate Marrakech`,
       is_featured: isFeatured,
       agent_name: initialProperty?.agent_name || 'Meriem',
     });
   };
 
   const activeError = localError || errorMessage;
+  const parsedVideo = parseVideoMedia(videoUrl);
 
   return (
     <form
@@ -437,6 +581,63 @@ export function PropertyFormPanel({
             <option value="available">Disponible</option>
             <option value="reserved">Réservé</option>
             <option value="sold">Vendu par Nourlina</option>
+            <option value="hidden">Masqué (Brouillon hors-ligne)</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Confidentiality & Marketing Badge Row */}
+      <div className="p-4 bg-[#FAF8F5] border border-[#E6E0D6] rounded-[2px] grid grid-cols-1 lg:grid-cols-3 gap-4 items-center">
+        <label className="inline-flex items-start gap-2.5 text-xs text-[#1A1918] cursor-pointer">
+          <input
+            type="checkbox"
+            checked={hidePrice}
+            onChange={(e) => setHidePrice(e.target.checked)}
+            className="w-4 h-4 mt-0.5 accent-[#A65E44]"
+          />
+          <span>
+            <strong className="font-semibold flex items-center gap-1">
+              <EyeOff className="w-3.5 h-3.5 text-[#A65E44]" />
+              Masquer le prix
+            </strong>
+            <span className="text-[11px] text-[#6E6A63] block">
+              Affiche « Sur demande » sur le site et dans le Concierge IA.
+            </span>
+          </span>
+        </label>
+
+        <label className="inline-flex items-start gap-2.5 text-xs text-[#1A1918] cursor-pointer">
+          <input
+            type="checkbox"
+            checked={hideNeighborhood}
+            onChange={(e) => setHideNeighborhood(e.target.checked)}
+            className="w-4 h-4 mt-0.5 accent-[#A65E44]"
+          />
+          <span>
+            <strong className="font-semibold flex items-center gap-1">
+              <EyeOff className="w-3.5 h-3.5 text-[#A65E44]" />
+              Masquer le secteur exact
+            </strong>
+            <span className="text-[11px] text-[#6E6A63] block">
+              Affiche « Marrakech • Secteur confidentiel » au public.
+            </span>
+          </span>
+        </label>
+
+        <div>
+          <label className="block text-[10px] uppercase tracking-[0.16em] font-semibold text-[#6E6A63] mb-1.5">
+            Badge vitrine (optionnel)
+          </label>
+          <select
+            value={badgeLabel}
+            onChange={(e) => setBadgeLabel(e.target.value)}
+            className="w-full bg-white border border-[#E6E0D6] focus:border-[#A65E44] px-3 py-2 text-xs rounded-[2px] focus:outline-none"
+          >
+            {BADGE_PRESETS.map((preset) => (
+              <option key={preset.value || 'none'} value={preset.value}>
+                {preset.labelFr}
+              </option>
+            ))}
           </select>
         </div>
       </div>
@@ -495,21 +696,27 @@ export function PropertyFormPanel({
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
         <div className="col-span-2 sm:col-span-1">
           <label className="block text-[10px] uppercase tracking-[0.16em] font-semibold text-[#6E6A63] mb-1.5">
-            Prix MAD *
+            {hidePrice ? 'Prix interne MAD (optionnel)' : 'Prix MAD *'}
           </label>
           <input
             type="number"
-            required
-            min={1000}
-            placeholder="4500000"
+            required={!hidePrice}
+            min={hidePrice ? 0 : 1000}
+            placeholder={hidePrice ? 'Masqué (Sur demande)' : '4500000'}
             value={priceMad}
             onChange={(e) => setPriceMad(e.target.value)}
             className="w-full bg-[#FAF8F5] border border-[#E6E0D6] focus:border-[#A65E44] px-3 py-2 text-xs tabular-nums rounded-[2px] focus:outline-none"
           />
-          {approxEur !== null && (
-            <span className="text-[10px] text-[#6E6A63] mt-1 block tabular-nums">
-              ≈ {approxEur.toLocaleString('fr-FR')} €
+          {hidePrice ? (
+            <span className="text-[10px] text-[#A65E44] mt-1 block">
+              Masqué publiquement (« Sur demande »)
             </span>
+          ) : (
+            approxEur !== null && (
+              <span className="text-[10px] text-[#6E6A63] mt-1 block tabular-nums">
+                ≈ {approxEur.toLocaleString('fr-FR')} €
+              </span>
+            )
           )}
         </div>
 
@@ -656,7 +863,7 @@ export function PropertyFormPanel({
 
         {galleryUrls.length > 0 && (
           <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-2.5">
-            {galleryUrls.map((imgUrl) => {
+            {galleryUrls.map((imgUrl, index) => {
               const isCover = imgUrl === (coverUrl || galleryUrls[0]);
               return (
                 <div
@@ -667,13 +874,13 @@ export function PropertyFormPanel({
                 >
                   <Image
                     src={imgUrl}
-                    alt="Aperçu photo bien"
+                    alt={`Aperçu photo ${index + 1}`}
                     fill
                     unoptimized
                     sizes="140px"
                     className="object-cover"
                   />
-                  <div className="absolute inset-x-0 bottom-0 p-1 bg-black/55 flex items-center justify-between">
+                  <div className="absolute inset-x-0 bottom-0 p-1 bg-black/65 flex items-center justify-between gap-0.5">
                     <button
                       type="button"
                       onClick={() => setCoverUrl(imgUrl)}
@@ -684,6 +891,30 @@ export function PropertyFormPanel({
                     >
                       <Star className={`w-3 h-3 ${isCover ? 'fill-[#C5A880]' : ''}`} />
                     </button>
+
+                    <div className="flex items-center">
+                      <button
+                        type="button"
+                        disabled={index === 0}
+                        onClick={() => moveGalleryUrl(index, -1)}
+                        title="Déplacer avant"
+                        aria-label="Déplacer avant"
+                        className="p-0.5 text-white/80 hover:text-white disabled:opacity-30 cursor-pointer"
+                      >
+                        <ArrowLeft className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={index === galleryUrls.length - 1}
+                        onClick={() => moveGalleryUrl(index, 1)}
+                        title="Déplacer après"
+                        aria-label="Déplacer après"
+                        className="p-0.5 text-white/80 hover:text-white disabled:opacity-30 cursor-pointer"
+                      >
+                        <ArrowRight className="w-3 h-3" />
+                      </button>
+                    </div>
+
                     <button
                       type="button"
                       onClick={() => removeGalleryUrl(imgUrl)}
@@ -700,7 +931,66 @@ export function PropertyFormPanel({
         )}
       </div>
 
-      {/* Descriptions */}
+      {/* Hybrid Video Section (YouTube / Vimeo / Reel Link or <= 25 MB Upload) */}
+      <div className="p-4 bg-[#FAF8F5] border border-[#E6E0D6] rounded-[2px] space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span className="text-[10px] uppercase tracking-[0.18em] font-semibold text-[#1A1918] flex items-center gap-1.5">
+              <Film className="w-3.5 h-3.5 text-[#A65E44]" />
+              <span>Visite Vidéo (optionnel)</span>
+            </span>
+            <span className="text-[11px] text-[#6E6A63]">
+              Collez un lien YouTube / Shorts / Vimeo / Instagram Reel ou uploadez une courte vidéo (≤ 25 Mo).
+            </span>
+          </div>
+
+          <label className="inline-flex items-center gap-2 px-3 py-2 bg-white border border-[#E6E0D6] hover:border-[#A65E44] rounded-[2px] text-xs font-medium cursor-pointer transition-colors">
+            {uploadingVideo ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#A65E44]" />
+            ) : (
+              <Upload className="w-3.5 h-3.5 text-[#A65E44]" />
+            )}
+            <span>{uploadingVideo ? 'Upload vidéo...' : 'Uploader MP4/MOV (≤ 25 Mo)'}</span>
+            <input
+              type="file"
+              accept="video/mp4,video/webm,video/quicktime"
+              onChange={handleVideoUpload}
+              className="hidden"
+            />
+          </label>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <input
+            type="url"
+            placeholder="https://youtube.com/shorts/... ou lien vidéo MP4"
+            value={videoUrl}
+            onChange={(e) => setVideoUrl(e.target.value)}
+            className="flex-1 bg-white border border-[#E6E0D6] focus:border-[#A65E44] px-3 py-2 text-xs rounded-[2px] focus:outline-none"
+          />
+          {videoUrl && (
+            <button
+              type="button"
+              onClick={() => setVideoUrl('')}
+              className="px-3 py-2 border border-[#E6E0D6] hover:border-red-300 text-xs text-[#6E6A63] hover:text-red-700 rounded-[2px] cursor-pointer"
+            >
+              Retirer
+            </button>
+          )}
+        </div>
+
+        {parsedVideo.kind !== 'none' && (
+          <p className="text-[11px] text-emerald-800">
+            {parsedVideo.kind === 'embed'
+              ? `Lecteur ${parsedVideo.providerLabel} prêt pour la fiche publique.`
+              : parsedVideo.kind === 'video'
+                ? 'Vidéo directe prête pour lecture sur la fiche.'
+                : 'Lien vidéo externe prêt pour affichage.'}
+          </p>
+        )}
+      </div>
+
+      {/* Descriptions + One-click FR -> EN AI Translate */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label className="block text-[10px] uppercase tracking-[0.16em] font-semibold text-[#6E6A63] mb-1.5">
@@ -716,9 +1006,24 @@ export function PropertyFormPanel({
         </div>
 
         <div>
-          <label className="block text-[10px] uppercase tracking-[0.16em] font-semibold text-[#6E6A63] mb-1.5">
-            Description EN (optionnel — reprend FR si vide)
-          </label>
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <label className="block text-[10px] uppercase tracking-[0.16em] font-semibold text-[#6E6A63]">
+              Description EN (optionnel — reprend FR si vide)
+            </label>
+            <button
+              type="button"
+              disabled={translatingEn}
+              onClick={() => void handleTranslateToEnglish()}
+              className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#FAF8F5] hover:bg-[#1A1918] hover:text-white border border-[#C5A880] rounded-[2px] text-[10px] uppercase tracking-[0.14em] font-semibold text-[#1A1918] transition-colors cursor-pointer disabled:opacity-60"
+            >
+              {translatingEn ? (
+                <Loader2 className="w-3 h-3 animate-spin" />
+              ) : (
+                <Languages className="w-3 h-3 text-[#A65E44]" />
+              )}
+              <span>{translatingEn ? 'Traduction...' : 'Traduire en EN'}</span>
+            </button>
+          </div>
           <textarea
             rows={4}
             placeholder="Optional English description for international buyers..."
@@ -746,7 +1051,7 @@ export function PropertyFormPanel({
 
         <button
           type="submit"
-          disabled={saving || uploadingCover || uploadingGallery}
+          disabled={saving || uploadingCover || uploadingGallery || uploadingVideo}
           className="px-6 py-2.5 bg-[#1A1918] hover:bg-[#A65E44] disabled:opacity-60 text-white text-xs uppercase tracking-[0.16em] font-semibold rounded-[2px] transition-colors inline-flex items-center gap-2 cursor-pointer"
         >
           {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}

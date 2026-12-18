@@ -1,4 +1,4 @@
-export type PropertyStatus = 'available' | 'reserved' | 'sold';
+export type PropertyStatus = 'available' | 'reserved' | 'sold' | 'hidden';
 export type TransactionType = 'buy' | 'rent' | 'seasonal';
 export type PropertyType = 'villa' | 'riad' | 'apartment' | 'hotel' | 'land' | 'commercial';
 
@@ -38,6 +38,10 @@ export interface Property {
   features: string[];
   cover_image: string;
   gallery_images: string[];
+  video_url?: string;
+  badge_label?: string;
+  hide_price?: boolean;
+  hide_neighborhood?: boolean;
   seo_alt_fr: string;
   seo_alt_en: string;
   is_featured: boolean;

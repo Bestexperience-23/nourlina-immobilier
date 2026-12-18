@@ -86,7 +86,7 @@ function asStringArray(val: unknown): string[] {
 }
 
 function asPropertyStatus(val: unknown): PropertyStatus {
-  if (val === 'available' || val === 'reserved' || val === 'sold') return val;
+  if (val === 'available' || val === 'reserved' || val === 'sold' || val === 'hidden') return val;
   return 'available';
 }
 
@@ -144,6 +144,10 @@ function mapSupabaseRowToProperty(row: unknown): Property | null {
     features: asStringArray(row.features),
     cover_image,
     gallery_images: gallery.length > 0 ? gallery : [cover_image],
+    video_url: asString(row.video_url).trim(),
+    badge_label: asString(row.badge_label).trim(),
+    hide_price: Boolean(row.hide_price),
+    hide_neighborhood: Boolean(row.hide_neighborhood),
     seo_alt_fr: asString(row.seo_alt_fr, title_fr),
     seo_alt_en: asString(row.seo_alt_en, title_fr),
     is_featured: Boolean(row.is_featured),
@@ -242,8 +246,11 @@ export async function getPublicCatalog(options?: { fresh?: boolean }): Promise<P
     available: 0,
     reserved: 1,
     sold: 2,
+    hidden: 3,
   };
-  const allItems = combined.sort((a, b) => statusRank[a.status] - statusRank[b.status]);
+  const allItems = combined
+    .filter((p) => p.status !== 'hidden')
+    .sort((a, b) => statusRank[a.status] - statusRank[b.status]);
 
   catalogCache = {
     allItems,
@@ -269,6 +276,11 @@ export async function getPropertyBySlug(slug: string): Promise<Property | null> 
 }
 
 export function toPropertyCardSummary(property: Property): PropertyCardSummary {
+  const hidePrice = Boolean(property.hide_price) || property.price_mad <= 0;
+  const hideNeighborhood = Boolean(property.hide_neighborhood);
+  const priceMad = hidePrice ? null : property.price_mad;
+  const priceEur = hidePrice ? null : madToEur(property.price_mad);
+
   return {
     id: property.id,
     refCode: property.ref_code,
@@ -276,9 +288,15 @@ export function toPropertyCardSummary(property: Property): PropertyCardSummary {
     titleFr: property.title_fr,
     titleEn: property.title_en,
     propertyType: property.property_type,
-    neighborhood: property.neighborhood,
-    priceMad: property.price_mad,
-    priceEur: madToEur(property.price_mad),
+    neighborhood: hideNeighborhood ? 'Marrakech (Secteur confidentiel)' : property.neighborhood,
+    priceMad,
+    priceEur,
+    priceLabelFr: hidePrice ? 'Prix sur demande' : `${property.price_mad.toLocaleString('fr-FR')} MAD`,
+    priceLabelEn: hidePrice ? 'Price on request' : `${property.price_mad.toLocaleString('fr-FR')} MAD`,
+    hidePrice,
+    hideNeighborhood,
+    badgeLabel: property.badge_label || undefined,
+    videoUrl: property.video_url || undefined,
     areaSqm: property.area_sqm,
     bedrooms: property.bedrooms,
     bathrooms: property.bathrooms,
@@ -356,7 +374,7 @@ export async function searchProperties(
       return false;
     }
 
-    if (effectiveBudgetMad !== null && prop.price_mad > effectiveBudgetMad) {
+    if (effectiveBudgetMad !== null && (prop.hide_price || prop.price_mad <= 0 || prop.price_mad > effectiveBudgetMad)) {
       return false;
     }
 
@@ -370,9 +388,12 @@ export async function searchProperties(
       return false;
     }
 
+    const publicNeighborhoodText = prop.hide_neighborhood ? 'marrakech' : prop.neighborhood;
+
     if (rawNeighborhood && rawNeighborhood !== 'all' && rawNeighborhood !== 'marrakech') {
+      if (prop.hide_neighborhood) return false;
       const hay = normalizeText(
-        `${prop.neighborhood} ${prop.title_fr} ${prop.title_en} ${prop.description_fr}`
+        `${publicNeighborhoodText} ${prop.title_fr} ${prop.title_en} ${prop.description_fr}`
       );
       const tokens = rawNeighborhood.split(' ').filter((t) => t.length >= 3 && t !== 'route' && t !== 'de');
       const matched =
@@ -383,7 +404,7 @@ export async function searchProperties(
 
     if (rawKeywords) {
       const hay = normalizeText(
-        `${prop.ref_code} ${prop.title_fr} ${prop.title_en} ${prop.description_fr} ${prop.description_en} ${prop.neighborhood} ${prop.features.join(' ')}`
+        `${prop.ref_code} ${prop.title_fr} ${prop.title_en} ${prop.description_fr} ${prop.description_en} ${publicNeighborhoodText} ${prop.features.join(' ')}`
       );
       const tokens = rawKeywords.split(' ').filter((t) => t.length >= 2);
       if (tokens.length > 0 && !tokens.every((tok) => hay.includes(tok))) {
@@ -404,10 +425,12 @@ export async function searchProperties(
         return true;
       })
       .sort((a, b) => {
+        const aPrice = a.hide_price || a.price_mad <= 0 ? Number.MAX_SAFE_INTEGER : a.price_mad;
+        const bPrice = b.hide_price || b.price_mad <= 0 ? Number.MAX_SAFE_INTEGER : b.price_mad;
         if (effectiveBudgetMad !== null) {
-          return Math.abs(a.price_mad - effectiveBudgetMad) - Math.abs(b.price_mad - effectiveBudgetMad);
+          return Math.abs(aPrice - effectiveBudgetMad) - Math.abs(bPrice - effectiveBudgetMad);
         }
-        return a.price_mad - b.price_mad;
+        return aPrice - bPrice;
       })
       .slice(0, 2);
 

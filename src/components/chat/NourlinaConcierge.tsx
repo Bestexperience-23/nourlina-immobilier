@@ -261,7 +261,11 @@ function PropertyMiniCard({
             <span className="truncate">{property.neighborhood}</span>
           </span>
           <span className="font-serif text-sm font-semibold text-[#1A1918] tabular-nums shrink-0">
-            {formatPrice(property.priceMad)}
+            {property.hidePrice || property.priceMad === null
+              ? uiLanguage === 'en'
+                ? 'On request'
+                : 'Sur demande'
+              : formatPrice(property.priceMad)}
           </span>
         </div>
       </div>

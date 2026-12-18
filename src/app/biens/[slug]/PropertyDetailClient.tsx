@@ -10,6 +10,12 @@ import { useLanguage } from '@/context/LanguageContext';
 import { useCurrency } from '@/context/CurrencyContext';
 import { triggerOpenConcierge } from '@/lib/chat/events';
 import {
+  getBadgeLabel,
+  getPublicNeighborhood,
+  getPublicPriceDisplay,
+  parseVideoMedia,
+} from '@/lib/propertyDisplay';
+import {
   MapPin,
   Bed,
   Bath,
@@ -23,6 +29,8 @@ import {
   CheckCircle2,
   Share2,
   TrendingUp,
+  Film,
+  ExternalLink,
 } from 'lucide-react';
 
 export function PropertyDetailClient({
@@ -68,6 +76,10 @@ export function PropertyDetailClient({
   const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '212700171306';
   const title = language === 'fr' ? property.title_fr : property.title_en;
   const description = language === 'fr' ? property.description_fr : property.description_en;
+  const publicNeighborhood = getPublicNeighborhood(property, language);
+  const publicPrice = getPublicPriceDisplay(property, language, formatPrice);
+  const badgeText = getBadgeLabel(property.badge_label, language);
+  const videoMedia = parseVideoMedia(property.video_url);
 
   const whatsappMsg = `Bonjour Meriem, je souhaite organiser une visite privée pour le bien Réf ${property.ref_code} (${title}).`;
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(whatsappMsg)}`;
@@ -156,6 +168,11 @@ export function PropertyDetailClient({
                   : 'Reserved'}
             </span>
           )}
+          {badgeText && (
+            <span className="px-3 py-1 bg-[#C5A880] text-[#141414] text-[10px] uppercase tracking-[0.16em] font-semibold rounded-[1px]">
+              {badgeText}
+            </span>
+          )}
           {property.has_titre_foncier && (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-[#C5A880] text-[#A65E44] text-[10px] uppercase tracking-[0.16em] font-semibold rounded-[1px]">
               <ShieldCheck className="w-3.5 h-3.5" />
@@ -168,7 +185,7 @@ export function PropertyDetailClient({
           )}
           <span className="inline-flex items-center gap-1 text-xs text-[#C5A880] uppercase tracking-[0.16em] font-medium">
             <MapPin className="w-3.5 h-3.5" />
-            <span>{property.neighborhood}</span>
+            <span>{publicNeighborhood}</span>
           </span>
         </div>
 
@@ -324,6 +341,56 @@ export function PropertyDetailClient({
             )}
           </div>
 
+          {/* Hybrid Property Video Tour */}
+          {videoMedia.kind !== 'none' && (
+            <div className="bg-white border border-[#E6E0D6] rounded-[2px] p-6 sm:p-8 space-y-4">
+              <div className="flex items-center gap-2">
+                <Film className="w-4 h-4 text-[#A65E44]" />
+                <h2 className="font-serif text-2xl text-[#1A1918] font-medium">
+                  {language === 'fr' ? 'Visite Vidéo du Bien' : 'Property Video Tour'}
+                </h2>
+              </div>
+
+              {videoMedia.kind === 'embed' && (
+                <div className="relative w-full aspect-video rounded-[2px] overflow-hidden bg-[#141414] border border-[#E6E0D6]">
+                  <iframe
+                    src={videoMedia.embedUrl}
+                    title={title}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                    loading="lazy"
+                    className="absolute inset-0 w-full h-full border-0"
+                  />
+                </div>
+              )}
+
+              {videoMedia.kind === 'video' && (
+                <div className="relative w-full aspect-video rounded-[2px] overflow-hidden bg-[#141414] border border-[#E6E0D6]">
+                  <video
+                    src={videoMedia.src}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    className="w-full h-full object-contain"
+                  />
+                </div>
+              )}
+
+              {videoMedia.kind === 'external' && (
+                <a
+                  href={videoMedia.externalUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-5 py-3 bg-[#1A1918] hover:bg-[#A65E44] text-white text-xs uppercase tracking-[0.16em] font-semibold rounded-[2px] transition-colors"
+                >
+                  <Film className="w-4 h-4 text-[#C5A880]" />
+                  <span>{language === 'fr' ? videoMedia.labelFr : videoMedia.labelEn}</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
+            </div>
+          )}
+
           {/* Description */}
           <div className="bg-white border border-[#E6E0D6] rounded-[2px] p-8">
             <h2 className="font-serif text-2xl text-[#1A1918] font-medium mb-4">
@@ -380,7 +447,7 @@ export function PropertyDetailClient({
               {language === 'fr' ? 'Prix demandé' : 'Asking Price'}
             </span>
             <div className="font-serif text-3xl font-bold text-[#1A1918] tabular-nums mb-6">
-              {formatPrice(property.price_mad)}
+              {publicPrice}
             </div>
 
             {/* Advisor Profile */}

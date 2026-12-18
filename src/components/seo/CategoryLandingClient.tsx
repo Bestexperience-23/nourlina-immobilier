@@ -6,6 +6,11 @@ import Image from 'next/image';
 import { Property } from '@/types/database';
 import { CATEGORY_LIST, SeoCategoryConfig } from '@/data/seoCategories';
 import { getBlurDataUrl } from '@/data/imageBlurData';
+import {
+  getBadgeLabel,
+  getPublicNeighborhood,
+  getPublicPriceDisplay,
+} from '@/lib/propertyDisplay';
 import { useLanguage } from '@/context/LanguageContext';
 import { useCurrency } from '@/context/CurrencyContext';
 import {
@@ -18,6 +23,7 @@ import {
   MessageCircle,
   ChevronRight,
   HelpCircle,
+  Film,
 } from 'lucide-react';
 
 export function CategoryLandingClient({
@@ -103,6 +109,9 @@ export function CategoryLandingClient({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {properties.map((property, idx) => {
             const title = language === 'fr' ? property.title_fr : property.title_en;
+            const publicNeighborhood = getPublicNeighborhood(property, language);
+            const publicPrice = getPublicPriceDisplay(property, language, formatPrice, { short: true });
+            const badgeText = getBadgeLabel(property.badge_label, language);
             const coverBlur = getBlurDataUrl(property.cover_image);
             const whatsappMsg = `Bonjour Meriem, je souhaite des informations sur le bien Réf ${property.ref_code} (${title}).`;
             const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(whatsappMsg)}`;
@@ -130,7 +139,7 @@ export function CategoryLandingClient({
                     </Link>
 
                     <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="px-2.5 py-1 bg-[#1A1918]/85 backdrop-blur-md text-white text-[10px] uppercase tracking-[0.18em] font-medium rounded-[1px]">
                           {property.ref_code}
                         </span>
@@ -151,6 +160,11 @@ export function CategoryLandingClient({
                                 : 'Reserved'}
                           </span>
                         )}
+                        {badgeText && (
+                          <span className="px-2 py-1 bg-[#C5A880]/95 backdrop-blur-md text-[#141414] text-[10px] uppercase tracking-[0.14em] font-semibold rounded-[1px]">
+                            {badgeText}
+                          </span>
+                        )}
                       </div>
                       {property.has_titre_foncier && (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white/95 backdrop-blur-md text-[#A65E44] text-[10px] uppercase tracking-[0.16em] font-semibold rounded-[1px] shadow-xs">
@@ -160,15 +174,23 @@ export function CategoryLandingClient({
                       )}
                     </div>
 
-                    <div className="absolute bottom-2.5 right-2.5 px-2 py-0.5 bg-black/60 backdrop-blur-md text-white/90 text-[10px] tracking-wider rounded-[1px] pointer-events-none">
-                      {property.gallery_images.length} Photos
+                    <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1.5 pointer-events-none">
+                      {property.video_url && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#141414]/80 backdrop-blur-md text-[#C5A880] text-[10px] uppercase tracking-wider rounded-[1px]">
+                          <Film className="w-3 h-3" />
+                          <span>Vidéo</span>
+                        </span>
+                      )}
+                      <span className="px-2 py-0.5 bg-black/60 backdrop-blur-md text-white/90 text-[10px] tracking-wider rounded-[1px]">
+                        {property.gallery_images.length} Photos
+                      </span>
                     </div>
                   </div>
 
                   <div className="p-6">
                     <div className="flex items-center gap-1.5 text-xs text-[#C5A880] font-medium uppercase tracking-[0.16em] mb-2">
                       <MapPin className="w-3.5 h-3.5 shrink-0" />
-                      <span>{property.neighborhood}</span>
+                      <span>{publicNeighborhood}</span>
                     </div>
 
                     <h2 className="font-serif text-xl text-[#1A1918] font-medium leading-snug group-hover:text-[#A65E44] transition-colors">
@@ -212,7 +234,7 @@ export function CategoryLandingClient({
                       {language === 'fr' ? 'Prix demandé' : 'Asking Price'}
                     </span>
                     <span className="font-serif text-xl font-semibold text-[#1A1918] tabular-nums">
-                      {formatPrice(property.price_mad)}
+                      {publicPrice}
                     </span>
                   </div>
 

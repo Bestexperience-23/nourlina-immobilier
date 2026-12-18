@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS public.properties (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   ref_code TEXT UNIQUE NOT NULL,
   slug TEXT UNIQUE NOT NULL,
-  status TEXT NOT NULL DEFAULT 'available' CHECK (status IN ('available', 'reserved', 'sold')),
+  status TEXT NOT NULL DEFAULT 'available' CHECK (status IN ('available', 'reserved', 'sold', 'hidden')),
   transaction_type TEXT NOT NULL DEFAULT 'buy' CHECK (transaction_type IN ('buy', 'rent', 'seasonal')),
   property_type TEXT NOT NULL CHECK (property_type IN ('villa', 'riad', 'apartment', 'hotel', 'land', 'commercial')),
   title_fr TEXT NOT NULL,
@@ -77,6 +77,10 @@ CREATE TABLE IF NOT EXISTS public.properties (
   features TEXT[] NOT NULL DEFAULT '{}',
   cover_image TEXT NOT NULL,
   gallery_images TEXT[] NOT NULL DEFAULT '{}',
+  video_url TEXT NOT NULL DEFAULT '',
+  badge_label TEXT NOT NULL DEFAULT '',
+  hide_price BOOLEAN NOT NULL DEFAULT FALSE,
+  hide_neighborhood BOOLEAN NOT NULL DEFAULT FALSE,
   seo_alt_fr TEXT NOT NULL DEFAULT '',
   seo_alt_en TEXT NOT NULL DEFAULT '',
   is_featured BOOLEAN NOT NULL DEFAULT FALSE,
@@ -99,11 +103,19 @@ ALTER TABLE public.properties
   ADD COLUMN IF NOT EXISTS is_featured BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE public.properties
   ADD COLUMN IF NOT EXISTS rental_yield_estimate NUMERIC;
+ALTER TABLE public.properties
+  ADD COLUMN IF NOT EXISTS video_url TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.properties
+  ADD COLUMN IF NOT EXISTS badge_label TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.properties
+  ADD COLUMN IF NOT EXISTS hide_price BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE public.properties
+  ADD COLUMN IF NOT EXISTS hide_neighborhood BOOLEAN NOT NULL DEFAULT FALSE;
 
 ALTER TABLE public.properties DROP CONSTRAINT IF EXISTS properties_status_check;
 ALTER TABLE public.properties
   ADD CONSTRAINT properties_status_check
-  CHECK (status IN ('available', 'reserved', 'sold'));
+  CHECK (status IN ('available', 'reserved', 'sold', 'hidden'));
 
 ALTER TABLE public.properties DROP CONSTRAINT IF EXISTS properties_transaction_type_check;
 ALTER TABLE public.properties
@@ -148,6 +160,13 @@ CREATE POLICY "Authenticated upload property images"
   FOR INSERT
   TO authenticated
   WITH CHECK (bucket_id = 'property-images');
+
+DROP POLICY IF EXISTS "Authenticated delete property images" ON storage.objects;
+CREATE POLICY "Authenticated delete property images"
+  ON storage.objects
+  FOR DELETE
+  TO authenticated
+  USING (bucket_id = 'property-images');
 
 -- 4. Table-level privileges required alongside RLS for anon & authenticated roles
 GRANT USAGE ON SCHEMA public TO anon, authenticated;

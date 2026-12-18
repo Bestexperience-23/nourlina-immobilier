@@ -9,6 +9,7 @@ import { BreadcrumbJsonLd } from '@/components/seo/JsonLd';
 import { PropertyDetailClient } from './PropertyDetailClient';
 import { SITE_URL, absoluteUrl } from '@/lib/seo';
 import { getConciergeServiceStatus } from '@/lib/conciergeStatus';
+import { getPublicNeighborhood } from '@/lib/propertyDisplay';
 
 export const revalidate = 60;
 export const dynamicParams = true;
@@ -95,8 +96,12 @@ export default async function PropertyDetailPage({ params }: Props) {
     numberOfBathroomsTotal: property.bathrooms > 0 ? property.bathrooms : undefined,
     offers: {
       '@type': 'Offer',
-      price: property.price_mad,
-      priceCurrency: 'MAD',
+      ...(property.hide_price || property.price_mad <= 0
+        ? {}
+        : {
+            price: property.price_mad,
+            priceCurrency: 'MAD',
+          }),
       businessFunction:
         property.transaction_type === 'buy'
           ? 'http://purl.org/goodrelations/v1#Sell'
@@ -111,7 +116,7 @@ export default async function PropertyDetailPage({ params }: Props) {
     },
     address: {
       '@type': 'PostalAddress',
-      addressLocality: property.neighborhood,
+      addressLocality: getPublicNeighborhood(property, 'fr'),
       addressRegion: 'Marrakech-Safi',
       addressCountry: 'MA',
     },

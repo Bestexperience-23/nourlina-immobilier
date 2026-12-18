@@ -12,8 +12,14 @@ export interface PropertyCardSummary {
   titleEn: string;
   propertyType: PropertyType;
   neighborhood: string;
-  priceMad: number;
-  priceEur: number;
+  priceMad: number | null;
+  priceEur: number | null;
+  priceLabelFr: string;
+  priceLabelEn: string;
+  hidePrice: boolean;
+  hideNeighborhood: boolean;
+  badgeLabel?: string;
+  videoUrl?: string;
   areaSqm: number;
   bedrooms: number;
   bathrooms: number;

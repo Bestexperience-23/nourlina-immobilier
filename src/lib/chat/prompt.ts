@@ -18,7 +18,11 @@ The visitor is currently viewing the listing page for:
 - Title (FR): ${currentProperty.titleFr}
 - Neighborhood: ${currentProperty.neighborhood}
 - Type: ${currentProperty.propertyType}
-- Price: ${currentProperty.priceMad.toLocaleString('fr-FR')} MAD (~${currentProperty.priceEur.toLocaleString('fr-FR')} EUR at rate 1 MAD = ${exchangeRate} EUR)
+- Price: ${
+    currentProperty.hidePrice || currentProperty.priceMad === null
+      ? 'CONFIDENTIAL — "Prix sur demande" (NEVER state a numeric price; invite the visitor to ask Meriem directly on WhatsApp)'
+      : `${currentProperty.priceMad.toLocaleString('fr-FR')} MAD (~${(currentProperty.priceEur ?? 0).toLocaleString('fr-FR')} EUR at rate 1 MAD = ${exchangeRate} EUR)`
+  }
 - Area: ${currentProperty.areaSqm} m² | Bedrooms: ${currentProperty.bedrooms} | Bathrooms: ${currentProperty.bathrooms}
 - Legal Status: ${currentProperty.legalTitleLabelFr}
 If the visitor asks about "ce bien", "this property", availability, EUR conversion, land title, or a viewing, you already know they refer to ${currentProperty.refCode} (you may still call \`get_property_details\` with "${currentProperty.refCode}" to attach the interactive card or inspect full features).`
